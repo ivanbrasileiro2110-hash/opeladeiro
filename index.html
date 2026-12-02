@@ -726,7 +726,21 @@ S.unis.forEach((u,i)=>{if(!u.id)u.id="u"+(i+1);if(!u.name)u.name="Uniforme "+(i+
 if(S.uniI==null||!S.unis[S.uniI])S.uniI=0;S.uniform=S.unis[S.uniI];
 if(S.live&&(!S.lastDraw||!S.lastDraw.teams))S.live=null;
 if(S.live&&!S.live.rosters){S.live.rosters=buildRosters(S.lastDraw);S.live.loans=[];S.live.full=Math.max(...S.live.rosters.map(r=>r.length));}
+liveFix(S);
 }
+/* confere e conserta o jogo ao vivo: sem jogador duplicado/inexistente, sem time vazio na fila e com os times sorteados (lastDraw) iguais aos do ao vivo */
+function liveFix(St){const L=St&&St.live,D=St&&St.lastDraw;if(!L||!D||!Array.isArray(D.teams)||!Array.isArray(L.rosters))return;
+  const has=id=>St.players.some(p=>p.id===id),seen=new Set();
+  L.rosters=L.rosters.map(r=>(r||[]).filter(id=>{if(!has(id)||seen.has(id))return false;seen.add(id);return true;}));
+  if(!Array.isArray(L.loans))L.loans=[];L.loans=L.loans.filter(l=>l&&L.rosters[l.to]&&L.rosters[l.from]&&L.rosters[l.to].includes(l.pid));
+  const T=L.rosters.length,c=L.cur,full=i=>L.rosters[i]&&L.rosters[i].length>0;
+  L.queue=(Array.isArray(L.queue)?L.queue:[]).filter((q,k,a)=>Number.isInteger(q)&&q>=0&&q<T&&a.indexOf(q)===k&&q!==c.a&&q!==c.b&&full(q));
+  for(let i=0;i<T;i++)if(full(i)&&i!==c.a&&i!==c.b&&!L.queue.includes(i))L.queue.push(i);
+  L.full=Math.max(1,L.full||0,...L.rosters.map(r=>r.length));
+  /* times "de casa": quem está emprestado conta no time de origem */
+  const home=L.rosters.map(r=>r.slice());L.loans.forEach(l=>{home[l.to]=home[l.to].filter(x=>x!==l.pid);if(!home[l.from].includes(l.pid))home[l.from].push(l.pid);});
+  const gk=(D.gks||[]).slice();while(gk.length<T)gk.push(null);
+  D.gks=home.map((r,i)=>gk[i]&&r.includes(gk[i])?gk[i]:null);D.teams=home.map((r,i)=>r.filter(id=>id!==D.gks[i]));}
 function buildRosters(D){return D.teams.map((t,i)=>{const g=D.gks&&D.gks[i];return (g?[g]:[]).concat(t);});}
 /* ---------- nuvem (Supabase): contas, peladas compartilhadas e tempo real ---------- */
 const CLOUD=!!(typeof window!=="undefined"&&window.supabase&&window.SP_CFG);
@@ -785,7 +799,7 @@ function patchArr(t,s){if(!s.every(x=>isPO(x)&&x.id!=null))return s;const m=new 
 function patchObj(t,s){Object.keys(t).forEach(k=>{if(!(k in s))delete t[k];});
   Object.keys(s).forEach(k=>{const a=t[k],b=s[k];if(isPO(a)&&isPO(b))patchObj(a,b);else if(Array.isArray(a)&&Array.isArray(b))t[k]=patchArr(a,b);else t[k]=b;});return t;}
 function cloudPut(col,r){const C=COLS[col],list=C.list(),i=list.findIndex(x=>C.id(x)===r.id),fresh=C.fromRow(r);
-  if(col==="peladas"){setMe(fresh);if(i>=0){const P=list[i],cur=curP===P,me=P.state&&P.state.me;patchObj(P,fresh);if(cur){S=P.state;if(me&&S.players.some(p=>p.id===me))S.me=me;}}else list.push(fresh);}
+  if(col==="peladas"){setMe(fresh);if(i>=0){const P=list[i],cur=curP===P,me=P.state&&P.state.me;patchObj(P,fresh);try{liveFix(P.state);}catch(e){}if(cur){S=P.state;if(me&&S.players.some(p=>p.id===me))S.me=me;}}else list.push(fresh);}
   else if(i>=0)list[i]=fresh;else list.push(fresh);
   Cloud.base[col+":"+r.id]={v:r.version,s:docStr(col,fresh)};}
 const C_has=(col,id)=>COLS[col].list().some(x=>COLS[col].id(x)===id);
@@ -1021,7 +1035,7 @@ let S=null,curP=null;
 let lsT=null;function lsCacheSoon(){clearTimeout(lsT);lsT=setTimeout(()=>{lsT=null;lsCache();},250);}
 addEventListener("pagehide",()=>{if(lsT){clearTimeout(lsT);lsT=null;try{lsCache();}catch(e){}}});
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&lsT){clearTimeout(lsT);lsT=null;try{lsCache();}catch(e){}}});
-function save(){if(CLOUD){lsCacheSoon();schedule();return;}if(!lsSet(LSG,JSON.stringify(G)))hud("Não consegui salvar no navegador");}
+function save(){if(S&&S.live){try{liveFix(S);}catch(e){}}if(CLOUD){lsCacheSoon();schedule();return;}if(!lsSet(LSG,JSON.stringify(G)))hud("Não consegui salvar no navegador");}
 
 /* ---------- helpers ---------- */
 const $=id=>document.getElementById(id);
@@ -1315,7 +1329,7 @@ function lLeave(pid,silent){const L=S.lst,p=byId(pid);if(!L||!p)return {};const 
     else if(nx){if(!silent)lAnnounce("Abriu uma vaga na "+S.pelada.name,"O primeiro da lista de espera que pegar fica com ela.",L.esp.length);}
     else if(!silent)lAnnounce("Ainda tem vaga na "+S.pelada.name,`Abriu uma vaga para ${gameDayTxt(L.date)}. Entra na lista!`,S.players.length);}
   lSync();save();return {late,promoted};}
-function lNoShow(pid){const L=S.lst,p=byId(pid);L.in=L.in.filter(x=>x!==pid);if(!L.nao.includes(pid))L.nao.push(pid);
+function lNoShow(pid){const L=S.lst,p=byId(pid);if(!L||!p)return;L.in=L.in.filter(x=>x!==pid);L.esp=L.esp.filter(x=>x!==pid);if(!L.nao.includes(pid))L.nao.push(pid);
   if(lc().multaDes){cx().multas.push({id:uid(),pid,date:L.date,kind:"noshow",valor:fmtN(num(cx().diaria))});}p.on=false;save();}
 function lFinalize(){const L=S.lst;if(!L||L.status==="encerrada")return;const C=cx();
   (L.fines||[]).filter(f=>f.state==="prov").forEach(f=>{f.state="ativa";C.multas.push({id:f.id,pid:f.pid,date:L.date,kind:"desist",valor:fmtN(num(C.diaria)*.5)});});
@@ -3248,7 +3262,7 @@ document.addEventListener("click",e=>{
     case "arrOpen":if(!isAdmin()||!S.lastDraw)break;openSheet({type:"arr",sel:[]});break;
     case "arrPick":{const i=sheet.sel.indexOf(id);if(i>=0)sheet.sel.splice(i,1);else sheet.sel.push(id);renderSheet();break;}
     case "arrNew":{const n=(($("arrNew")||{}).value||"").trim();if(!n)break;if(!isPro()&&S.players.length>=G.cfg.freePlayers){openSheet({type:"upsell",what:"Mais de "+G.cfg.freePlayers+" peladeiros"});break;}const p=newPlayer({name:n,on:false});S.players.push(p);sheet.sel.push(p.id);save();renderSheet();break;}
-    case "arrDo":{if(!sheet.sel.length)break;const o=addArrivals(sheet.sel);sheet.done=o;render();renderSheet();break;}
+    case "arrDo":{if(!sheet.sel.length||sheet.done)break;const L0=S.live,ids0=sheet.sel.filter(x=>byId(x)&&!(L0?L0.rosters.some(r=>r.includes(x)):S.lastDraw&&(S.lastDraw.teams.some(t=>t.includes(x))||(S.lastDraw.gks||[]).includes(x))));if(!ids0.length){hud("Essas pessoas já estão nos times");break;}const o=addArrivals(ids0);sheet.done=o;render();renderSheet();break;}
     case "retroOpen":{const u=meU();let st=userStats(u),demo=false;if(!st.games){if(isCreator()){st=retroDemo();demo=true;}else{hud("Jogue algumas peladas para ganhar sua retrospectiva");break;}}retro={slides:retroSlides(u,st),i:0,s:st,demo};retroRender();break;}
     case "retroNav":retro.i=Math.max(0,Math.min(retro.slides.length-1,retro.i+ +v));retroRender();break;
     case "retroClose":retro=null;retroRender();break;
@@ -3291,7 +3305,7 @@ document.addEventListener("click",e=>{
     case "drawPick":sheet.step="pick";renderSheet();break;
     case "pickBack":sheet.step="draw";renderSheet();break;
     case "pickWin":{const c=S.live.cur;sheet.winner=+v;sheet.loser=+v===c.a?c.b:c.a;returnLoans(l=>l.to===sheet.loser);save();sheet.step=S.live.loans.some(l=>l.to===sheet.winner)?"keep":"next";renderSheet();break;}
-    case "drawBoth":{const L=S.live,c=L.cur,[q1,q2]=L.queue;returnLoans(l=>l.to===c.a||l.to===c.b);L.queue=L.queue.slice(2).concat([c.a,c.b]);L.cur=newMatch(q1,q2);closeSheet();window.scrollTo(0,0);hud(`Entram Time ${q1+1} e Time ${q2+1}`);afterNewMatch();break;}
+    case "drawBoth":{const L=S.live,c=L.cur,[q1,q2]=L.queue;if(q2==null){hud("Não há dois times na fila");break;}returnLoans(l=>l.to===c.a||l.to===c.b);L.queue=L.queue.slice(2).concat([c.a,c.b]);L.cur=newMatch(q1,q2);closeSheet();window.scrollTo(0,0);hud(`Entram Time ${q1+1} e Time ${q2+1}`);afterNewMatch();break;}
     case "nextIn":{const L=S.live,c=L.cur;let W=sheet.winner,Lo=sheet.loser;if(W==null){W=c.a;Lo=c.b;}
       if(v==="same"){L.cur=newMatch(W,Lo);}else{const q=+v;L.queue=L.queue.filter(x=>x!==q).concat([Lo]);L.cur=newMatch(W,q);}
       closeSheet();window.scrollTo(0,0);hud(`Próximo: Time ${L.cur.a+1} x Time ${L.cur.b+1}`);afterNewMatch();break;}
@@ -3362,7 +3376,7 @@ document.addEventListener("click",e=>{
       if(v==="sair"){const r=lLeave(pid);hud(r.late?"Desistência em cima da hora registrada":"Tirado da lista");}
       else if(v==="nao"){lLeave(pid,true);hud("Marcado como não vai");}
       else if(v==="noshow"){lNoShow(pid);hud("Falta registrada · multa na Caixinha");}
-      else if(v==="subir"){L.esp=L.esp.filter(x=>x!==pid);L.in.push(pid);lIsent(lRole(byId(pid)));hud("Subiu para os confirmados");}
+      else if(v==="subir"){if(!L.esp.includes(pid)||L.in.includes(pid)){closeSheet();render();break;}L.esp=L.esp.filter(x=>x!==pid);L.nao=(L.nao||[]).filter(x=>x!==pid);L.in.push(pid);lIsent(lRole(byId(pid)));hud("Subiu para os confirmados");}
       else{const r=lJoin(pid);hud(r==="in"?"Confirmado":"Na lista de espera");}
       lSync();save();closeSheet();render();break;}
     case "lSet":{if(!(isOwner()||isAdmin()))break;const k=el.dataset.k;lraw()[k]=["abreWd","lembraWd","fechaH","prazoDes"].includes(k)?+v:v;save();render();break;}
