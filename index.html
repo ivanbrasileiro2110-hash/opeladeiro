@@ -1195,7 +1195,7 @@ function doLogin(u,isNew){G.sess={uid:u.id,mode:"peladas",code:null};u.lastLogin
 function logout(){if(CLOUD)cloudLogout();G.sess=null;closeSheet();curP=null;S=null;screen="welcome";authErr="";save();render();window.scrollTo(0,0);}
 function newCode(){let c;do{G.seq++;c="OP"+String(G.seq).padStart(4,"0");}while(pByCode(c));return c;}
 function peladaState(d){const u=meU();const owner=newPlayer({name:dispName(u),pos:u.pos||"AUTO",photo:u.photo,uid:u.id});
-  const st={scale:99,pelada:{name:d.name,base:d.base,plan:u.plan,fixedGK:!!d.gk,matchMin:null,weekday:d.weekday,time:d.time,waLink:"",lista:{vagas:d.vagas||d.base*2}},uniform:{type:"colete",front:null,back:null,model:null,desc:""},
+  const st={scale:99,pelada:{name:d.name,base:d.base,plan:u.plan,fixedGK:!!d.gk,matchMin:null,weekday:d.weekday,time:d.time,waLink:"",lista:{vagas:d.vagas||d.base*2},pub:{on:!!d.pub,local:d.local||"",end:d.end||"",cidade:d.cidade||"",bairro:d.bairro||"",uf:(d.uf||"").toUpperCase(),nota:""}},uniform:{type:"colete",front:null,back:null,model:null,desc:""},
     players:[owner],rounds:[],session:null,lastDraw:null,ownerId:owner.id,me:owner.id,tempAdminId:null,live:null,nudges:[],cx:{pix:"",mensal:String(d.mensal||"60"),diaria:String(d.diaria||"20"),venc:10,types:{},pays:{},dpays:{},informed:{},desp:[],ent:[]}};
   fixState(st);return st;}
 function createPelada(d){const u=meU();const code=newCode();const st=peladaState(d);G.peladas.push({id:uid(),code,ownerUid:u.id,createdAt:Date.now(),state:st});save();return code;}
@@ -1996,7 +1996,7 @@ function modeSeg(cur){return `<div class="seg" role="group" aria-label="Modo">${
 function viewLoading(){return `<div class="auth"><div class="logo-big">${MARK}<span class="wm">opeladeiro</span><p>Carregando suas peladas…</p></div></div>`;}
 function viewOffline(){return `<div class="auth"><div class="logo-big">${MARK}<span class="wm">opeladeiro</span><p>${esc(cloudErr||"Sem conexão.")}</p></div><div style="margin-top:22px"><button class="btn" data-act="retryCloud">Tentar de novo</button></div></div>`;}
 function viewNewPass(){return `<div class="hero" style="padding-top:18px"><div class="eyebrow">Opeladeiro</div><h1>Nova senha</h1><p class="sub">Escolha a senha nova da sua conta.</p></div><div class="section authf"><div class="group"><div class="cell"><label class="lbl" for="npPass">Nova senha</label><input class="inl" id="npPass" type="password" autocomplete="new-password" placeholder="mínimo 6 caracteres"></div></div><div class="err" role="alert">${esc(authErr)}</div></div><button class="btn" data-act="setNewPass" ${authBusy?"disabled":""}>${authBusy?"Aguarde…":"Salvar senha"}</button>`;}
-function viewScreen(){return ({loading:viewLoading,offline:viewOffline,newpass:viewNewPass,welcome:viewWelcome,auth:viewAuth,onboard:viewOnboard,creatorPick:viewCreatorPick,home:viewHome,create:viewCreate,join:viewJoin,creator:viewCreator,camp:viewCamp,campNew:viewCampNew}[screen]||viewWelcome)();}
+function viewScreen(){return ({loading:viewLoading,offline:viewOffline,newpass:viewNewPass,welcome:viewWelcome,auth:viewAuth,onboard:viewOnboard,creatorPick:viewCreatorPick,home:viewHome,create:viewCreate,join:viewJoin,find:viewFind,creator:viewCreator,camp:viewCamp,campNew:viewCampNew}[screen]||viewWelcome)();}
 function viewWelcome(){
   return `<div class="auth"><div class="logo-big">${MARK}<span class="wm">opeladeiro</span><p>O app que organiza a sua pelada.</p></div>
   <div class="feats"><span>⚖️ Sorteio equilibrado</span><span>⏱️ Jogo ao vivo</span><span>⭐ Resenha e craque</span></div>
@@ -2044,6 +2044,53 @@ function pcard(P){const st=P.state,u=meU(),r=roleIn(P,u);
   return `<button class="pcard" data-act="openPelada" data-v="${P.code}"><div class="top"><h3 class="trunc">${esc(st.pelada.name)}</h3><span class="code">${P.code}</span>${CHEV}</div>
   <span class="status">${[nextTxt(st)||agendaOf(st),st.players.length+(st.players.length===1?" peladeiro":" peladeiros"),st.live&&!st.session?"● jogo ao vivo":""].filter(Boolean).join(" · ")}</span>
   <div class="chipline"><span class="pill ${r==="Peladeiro"?"":"gold"}">${r}</span>${st.pelada.plan==="pro"?'<span class="pill gold">Plano Pro</span>':'<span class="pill">Plano Grátis</span>'}${st.session?'<span class="pill gold">Votação aberta</span>':""}${r==="Dono de Pelada"&&st.pelada.plan!=="pro"&&(st.nudges||[]).length?`<span class="pill warn">${st.nudges.length} pedido${st.nudges.length>1?"s":""} de Pro</span>`:""}</div></button>`;}
+
+/* ===== Achar pelada (busca pública, opt-in) ===== */
+function newDraft(){let c="";try{c=localStorage.getItem("op_city")||"";}catch(e){}return {name:"",weekday:null,time:"",base:5,vagas:10,vEd:false,gk:false,mensal:"",diaria:"",local:"",end:"",cidade:c,bairro:"",uf:"",pub:true};}
+function pubOf(pl){const p=(pl&&pl.pub)||{};return {on:!!p.on,local:p.local||"",end:p.end||"",cidade:p.cidade||"",bairro:p.bairro||"",uf:p.uf||"",nota:p.nota||""};}
+let fdFilt={cidade:"",bairro:"",wd:[],per:"",imin:"",imax:""},fdRes=null,fdBusy=false,fdErr="",fdSent={},jrList=null,jrAt=0,jrCode="";
+const FD_PER={m:[0,719],t:[720,1079],n:[1080,1439]};
+function fdWhen(r){return (r.weekday!=null?WDs[r.weekday]:"")+(r.time?" · "+r.time:"");}
+function viewFind(){
+  const f=fdFilt,sel=(a,l)=>`<button data-act="${a}" data-v="${l[0]}" aria-pressed="${f.per===l[0]}">${l[1]}</button>`;
+  const cards=(fdRes||[]).map(r=>{const sent=fdSent[r.code]||r.pedido;
+    return `<div class="box" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline"><b style="font-size:18px">${esc(r.name||"Pelada")}</b><span class="pill gold">${esc(fdWhen(r))}</span></div>
+    <div class="status" style="margin-top:6px">📍 ${esc([r.local,r.bairro,[r.cidade,r.uf].filter(Boolean).join("/")].filter(Boolean).join(" · "))}</div>${r.end?`<div class="status">${esc(r.end)}</div>`:""}
+    <div class="status">${r.n} peladeiro${r.n===1?"":"s"}${r.idade!=null?" · idade média "+Math.round(r.idade)+" anos":""}${r.base?" · "+r.base+" por time":""}${r.dono?" · Dono: "+esc(r.dono):""}</div>
+    ${r.nota?`<div class="note" style="margin-top:8px">${esc(r.nota)}</div>`:""}
+    <button class="btn ${sent?"ghost":""}" data-act="fdReq" data-v="${esc(r.code)}" style="margin-top:12px" ${sent?"disabled":""}>${sent?"Pedido enviado · aguarde o dono":"Pedir para entrar"}</button></div>`;}).join("");
+  return `<button class="back" data-act="joinBack">‹ Minhas peladas</button>
+  <div class="hero" style="padding-top:6px"><div class="eyebrow">Descobrir</div><h1>Achar uma pelada</h1><p class="sub">Peladas abertas a novos jogadores. O dono recebe seu pedido e decide se aceita.</p></div>
+  <div class="section"><div class="sh"><span>ONDE</span></div><div class="group">
+    <div class="cell"><label class="lbl" for="fCid">Cidade</label><input class="inl" id="fCid" data-input="fdcid" value="${esc(f.cidade)}" placeholder="Ex.: Belo Horizonte" autocomplete="off"></div>
+    <div class="cell"><label class="lbl" for="fBai">Bairro</label><input class="inl" id="fBai" data-input="fdbai" value="${esc(f.bairro)}" placeholder="Opcional" autocomplete="off"></div></div></div>
+  <div class="section"><div class="sh"><span>DIA DA SEMANA</span></div><div class="chips">${WDs.map((d,i)=>`<button data-act="fdWd" data-v="${i}" aria-pressed="${f.wd.includes(i)}">${d}</button>`).join("")}</div></div>
+  <div class="section"><div class="sh"><span>HORÁRIO</span></div><div class="chips">${[["","Qualquer"],["m","Manhã"],["t","Tarde"],["n","Noite"]].map(l=>sel("fdPer",l)).join("")}</div></div>
+  <div class="section"><div class="sh"><span>IDADE MÉDIA DOS PELADEIROS</span></div><div class="group">
+    <div class="cell"><label class="lbl" for="fMin">De</label><input class="inl" id="fMin" inputmode="numeric" data-input="fdimin" value="${esc(f.imin)}" placeholder="Ex.: 30" autocomplete="off"></div>
+    <div class="cell"><label class="lbl" for="fMax">Até</label><input class="inl" id="fMax" inputmode="numeric" data-input="fdimax" value="${esc(f.imax)}" placeholder="Ex.: 40" autocomplete="off"></div></div>
+    <p class="sf">Só aparecem peladas com pelo menos 3 jogadores com nascimento cadastrado.</p></div>
+  <div class="err" role="alert">${esc(fdErr)}</div>
+  <button class="btn" data-act="fdRun" ${fdBusy?"disabled":""}>${fdBusy?"Buscando…":"Buscar peladas"}</button>
+  ${fdRes?`<div class="section" style="margin-top:18px"><div class="sh"><span>${fdRes.length?fdRes.length+" ENCONTRADA"+(fdRes.length===1?"":"S"):"NENHUMA ENCONTRADA"}</span></div>${cards||`<p class="sf">Tente tirar algum filtro ou ampliar a cidade. Se ninguém da sua região está na lista ainda, crie a sua pelada e deixe ela aparecer na busca.</p>`}</div>`:""}`;
+}
+function fdRun(){if(fdBusy)return;if(!CLOUD){fdErr="A busca funciona com a conta conectada à internet.";render();return;}
+  const f=fdFilt,n=x=>{const k=parseInt(x,10);return isFinite(k)?k:null;},pr=FD_PER[f.per]||[null,null];
+  fdBusy=true;fdErr="";render();try{if(f.cidade)localStorage.setItem("op_city",f.cidade);}catch(e){}
+  sb.rpc("search_peladas",{p_cidade:f.cidade.trim()||null,p_bairro:f.bairro.trim()||null,p_wd:f.wd.length?f.wd:null,p_h_ini:pr[0],p_h_fim:pr[1],p_idade_min:n(f.imin),p_idade_max:n(f.imax)}).then(({data,error})=>{fdBusy=false;if(error){fdErr="Não deu para buscar agora. Tente de novo.";fdRes=null;}else fdRes=Array.isArray(data)?data:[];if(screen==="find")render();});}
+function fdReq(code){if(!CLOUD||fdSent[code])return;fdSent[code]=1;render();
+  sb.rpc("request_join",{p_code:code,p_msg:""}).then(({error})=>{if(error){const m=String(error.message||"");delete fdSent[code];
+    hud(/already_member/.test(m)?"Você já está nessa pelada":/too_many/.test(m)?"Muitos pedidos pendentes. Aguarde respostas.":/declined_recently/.test(m)?"O dono recusou há pouco. Tente depois.":/not_public/.test(m)?"Essa pelada saiu da busca":"Erro ao enviar o pedido");}else hud("Pedido enviado!");if(screen==="find")render();});}
+function loadJr(){jrAt=Date.now();if(!CLOUD||!curP)return;const code=curP.code;
+  sb.from("join_requests").select("id,name,msg,created_at").eq("pelada_code",code).eq("status","pendente").order("created_at").then(({data})=>{if(curP&&curP.code===code){jrList=data||[];if(screen==="app"&&tab==="pelada")render();}});}
+function viewPubCfg(){if(!isOwner())return "";const b=pubOf(S.pelada),inp=(id,k,lab,ph,val,extra)=>`<div class="cell"><label class="lbl" for="${id}">${lab}</label><input class="inl" id="${id}" data-input="${k}" value="${esc(val)}" placeholder="${ph}" autocomplete="off" ${extra||""}></div>`;
+  if(CLOUD&&(!jrList||Date.now()-jrAt>60000)&&jrCode!==curP.code+"|"+Math.floor(Date.now()/60000)){jrCode=curP.code+"|"+Math.floor(Date.now()/60000);setTimeout(loadJr,0);}
+  const reqs=(jrList||[]).map(r=>`<div class="cell"><span class="grow"><b>${esc(r.name)}</b><br><span class="sf" style="padding:0">Quer entrar na pelada</span></span><button class="pill gold" data-act="jrYes" data-id="${r.id}">Aceitar</button><button class="pill" data-act="jrNo" data-id="${r.id}" style="margin-left:6px">Recusar</button></div>`).join("");
+  return `<div class="section"><div class="sh"><span>ONDE ACONTECE E BUSCA</span></div><div class="group">
+    ${inp("pLoc","pub_local","Local","Ex.: Quadra do Parque",b.local)}${inp("pEnd","pub_end","Endereço","Rua, número (opcional)",b.end)}${inp("pCid","pub_cidade","Cidade","Belo Horizonte",b.cidade)}${inp("pBai","pub_bairro","Bairro","Opcional",b.bairro)}${inp("pUf","pub_uf","UF","MG",b.uf,'maxlength="2" autocapitalize="characters"')}${inp("pNota","pub_nota","Recado","Ex.: nível médio, traz colete (opcional)",b.nota,'maxlength="140"')}
+    <div class="cell"><span class="grow">Aparecer na busca de peladas</span><button class="pill ${b.on?"gold":""}" data-act="pubToggle" aria-pressed="${b.on}">${b.on?"Sim":"Não"}</button></div></div>
+    <p class="sf">Na busca aparecem nome, dia, horário, local, quantidade de jogadores e idade média. Nomes e fotos nunca aparecem. Quem pedir para entrar só entra se você aceitar.</p></div>
+  ${reqs?`<div class="section"><div class="sh"><span>PEDIDOS PARA ENTRAR · ${jrList.length}</span></div><div class="group">${reqs}</div></div>`:""}`;}
 function viewHome(){const u=meU(),all=myPeladas(u);
   return `${BRAND}<div class="hero"><div class="eyebrow">Olá, ${esc(u.nick||u.name.split(" ")[0])}</div><h1>Minhas peladas</h1>${all.length?"":`<p class="sub">Como você quer começar?</p>`}</div>
   ${all.length?`<div class="section"><div class="addrow"><button data-act="goJoin"><span class="plus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 4 7 20M17 4l-2 16M4 9h16M3 15h16"/></svg></span>Entrar com código</button>
@@ -2051,12 +2098,13 @@ function viewHome(){const u=meU(),all=myPeladas(u);
     <div class="section">${all.map(pcard).join("")}</div>`:
   `<div class="section choice"><button class="optcard" data-act="goJoin"><span class="ic">⚽</span><span><b>Vou jogar</b><span class="t">Tenho o convite ou o código da pelada.</span></span></button>
     <button class="optcard" data-act="newPelada"><span class="ic">📋</span><span><b>Vou organizar</b><span class="t">Crie sua pelada, chame a galera e sorteie times equilibrados. É grátis.</span></span></button></div>`}
+  <div class="section"><button class="optcard" data-act="goFind"><span class="ic">🔎</span><span><b>Achar uma pelada</b><span class="t">Filtre por cidade, dia, horário e idade média e peça para entrar.</span></span></button></div>
   ${campListHTML(camps().filter(c=>campVisible(c,u)).sort((a,b)=>b.createdAt-a.createdAt),"Times fixos, tabela, artilharia e taça no final. Monte o seu.","")}
   ${blockedSec()}<div class="section"><div class="sh"><span>NOTIFICAÇÕES</span></div><div class="group"><button class="cell action" data-act="pushToggle"><span class="grow">Avisos da pelada<br><span class="status">${Push.ok?"Times sorteados e lembretes no celular.":"Neste aparelho, instale o app na tela inicial para receber avisos."}</span></span><span class="pill ${Push.on?"gold":""}">${Push.on?"Ativado":"Ativar"}</span></button></div></div>
   <div class="section"><div class="sh"><span>APARÊNCIA</span></div>${themeSeg()}</div>
   <div class="section"><div class="group"><button class="cell danger" data-act="logout">Sair da conta</button>${isCreator()?"":`<button class="cell danger" data-act="delAccount" style="font-weight:500;font-size:15px">Excluir minha conta</button>`}</div></div><p class="sf" style="text-align:center;margin-top:10px"><a href="/termos/" target="_blank" rel="noopener" style="color:inherit">Termos de uso</a> · <a href="/privacidade/" target="_blank" rel="noopener" style="color:inherit">Política de privacidade</a></p>`;
 }
-function viewCreate(){const d=createDraft||{name:"",weekday:null,time:"",base:5,vagas:10,vEd:false,gk:false,mensal:"",diaria:""};
+function viewCreate(){const d=createDraft||newDraft();
   const stp=(act,val,lo,hi)=>`<div class="stepper"><output class="tnum">${val}</output><div class="stp"><button data-act="${act}" data-v="-1" ${val<=lo?"disabled":""} aria-label="Menos um">−</button><i></i><button data-act="${act}" data-v="1" ${val>=hi?"disabled":""} aria-label="Mais um">+</button></div></div>`;
   return `<button class="back" data-act="goMode" data-v="peladas">‹ Minhas peladas</button>
   <div class="hero" style="padding-top:6px"><div class="eyebrow">Você vai ser o Dono de Pelada</div><h1>Criar pelada</h1><p class="sub">Preencha com calma: é com esses dados que a lista abre sozinha, os avisos saem na hora certa e a caixinha cobra o valor certo. Dá para mudar depois em Ajustes.</p></div>
@@ -2065,6 +2113,14 @@ function viewCreate(){const d=createDraft||{name:"",weekday:null,time:"",base:5,
     <div class="chips">${WDs.map((x,i)=>`<button data-act="cWd" data-v="${i}" aria-pressed="${d.weekday===i}">${x}</button>`).join("")}</div>
     <div class="group" style="background:rgba(var(--ov),.04)"><div class="cell"><label class="lbl" for="cTime">Horário</label><input class="inl" type="time" id="cTime" value="${esc(d.time)}" data-input="ctime"></div></div>
     <span class="status">Horário de Brasília. A lista, os lembretes e o encerramento automático seguem esse dia e hora.</span></div></div>
+  <div class="section"><div class="sh"><span>ONDE ACONTECE (OBRIGATÓRIO)</span></div><div class="group">
+    <div class="cell"><label class="lbl" for="cLoc">Local</label><input class="inl" id="cLoc" data-input="cloc" placeholder="Ex.: Quadra do Parque" value="${esc(d.local)}" autocomplete="off"></div>
+    <div class="cell"><label class="lbl" for="cEnd">Endereço</label><input class="inl" id="cEnd" data-input="cend" placeholder="Rua e número (opcional)" value="${esc(d.end)}" autocomplete="off"></div>
+    <div class="cell"><label class="lbl" for="cCid">Cidade</label><input class="inl" id="cCid" data-input="ccid" placeholder="Ex.: Belo Horizonte" value="${esc(d.cidade)}" autocomplete="off"></div>
+    <div class="cell"><label class="lbl" for="cBai">Bairro</label><input class="inl" id="cBai" data-input="cbai" placeholder="Opcional" value="${esc(d.bairro)}" autocomplete="off"></div>
+    <div class="cell"><label class="lbl" for="cUf">UF</label><input class="inl" id="cUf" data-input="cuf" placeholder="MG" maxlength="2" autocapitalize="characters" value="${esc(d.uf)}" autocomplete="off"></div>
+    <div class="cell"><span class="grow">Aparecer na busca de peladas</span><button class="pill ${d.pub?"gold":""}" data-act="cPub" aria-pressed="${d.pub}">${d.pub?"Sim":"Não"}</button></div></div>
+    <p class="sf">Com a busca ligada, quem procura uma pelada na sua região acha a sua pelo dia, horário, local e idade média, e pede para entrar. Você aceita ou recusa cada pedido. Dá para desligar em Ajustes.</p></div>
   <div class="section"><div class="sh"><span>TIMES E VAGAS</span></div><div class="group">
     <div class="cell"><span class="grow">Jogadores por time</span>${stp("cBase",d.base,2,11)}</div>
     <div class="cell"><span class="grow">Vagas na lista</span>${stp("cVag",d.vagas,2,60)}</div>
@@ -2702,6 +2758,7 @@ function viewPelada(){
     ${agendaTxt()?`<span class="status">${esc(agendaTxt())}</span>`:""}</div></div>
 
   ${viewListaCfg()}
+  ${viewPubCfg()}
   <div class="section"><div class="sh"><span>GRUPO DO WHATSAPP</span></div><div class="box">
     ${isOwner()?`<div class="note">Cole o link de convite do grupo da pelada. Ele vai junto no convite e aparece para os peladeiros entrarem no grupo.</div>
     <div class="group" style="background:rgba(0,0,0,.15)"><div class="cell"><input class="field" id="pWa" type="url" inputmode="url" autocapitalize="off" placeholder="https://chat.whatsapp.com/…" value="${esc(S.pelada.waLink||"")}" data-input="walink" style="font-size:16px"></div></div>
@@ -3180,7 +3237,16 @@ document.addEventListener("click",e=>{
     case "logout":logout();break;
     case "openPelada":enterPelada(v);break;
     case "newPelada":{const u=meU();if(!userPro(u)&&ownedBy(u).length>=G.cfg.freePeladas){openSheet({type:"upsell",what:"Mais de uma pelada ao mesmo tempo",scope:"me",then:"create"});break;}
-      closeSheet();curP=null;S=null;G.sess.mode="peladas";G.sess.code=null;createDraft={name:"",weekday:null,time:"",base:5,vagas:10,vEd:false,gk:false,mensal:"",diaria:""};authErr="";screen="create";save();render();window.scrollTo(0,0);break;}
+      closeSheet();curP=null;S=null;G.sess.mode="peladas";G.sess.code=null;createDraft=newDraft();authErr="";screen="create";save();render();window.scrollTo(0,0);break;}
+    case "cPub":createDraft.pub=!createDraft.pub;render();break;
+    case "goFind":closeSheet();curP=null;S=null;G.sess.mode="peladas";G.sess.code=null;fdRes=null;fdErr="";if(!fdFilt.cidade){try{fdFilt.cidade=localStorage.getItem("op_city")||"";}catch(e){}}screen="find";save();render();window.scrollTo(0,0);break;
+    case "fdWd":{const k=+v,i=fdFilt.wd.indexOf(k);if(i<0)fdFilt.wd.push(k);else fdFilt.wd.splice(i,1);render();break;}
+    case "fdPer":fdFilt.per=v;render();break;
+    case "fdRun":fdRun();break;
+    case "fdReq":fdReq(v);break;
+    case "pubToggle":{if(!isOwner())break;const b=S.pelada.pub=Object.assign({on:false,local:"",end:"",cidade:"",bairro:"",uf:"",nota:""},S.pelada.pub||{});
+      if(!b.on&&(!b.local.trim()||!b.cidade.trim())){hud("Preencha local e cidade primeiro");break;}b.on=!b.on;save();render();hud(b.on?"Sua pelada aparece na busca":"Sua pelada saiu da busca");break;}
+    case "jrYes":case "jrNo":{if(!isOwner()||!CLOUD)break;sb.rpc("answer_join",{p_id:id,p_ok:a==="jrYes"}).then(({error})=>{if(error)hud("Erro ao responder");else hud(a==="jrYes"?"Aceito! A pessoa foi avisada com o código.":"Pedido recusado");jrList=(jrList||[]).filter(r=>r.id!==id);render();});break;}
     case "cWd":createDraft.weekday=createDraft.weekday===+v?null:+v;render();break;
     case "cBase":createDraft.base=Math.max(2,Math.min(11,createDraft.base+ +v));if(!createDraft.vEd)createDraft.vagas=createDraft.base*2;render();break;
     case "cVag":createDraft.vagas=Math.max(2,Math.min(60,createDraft.vagas+ +v));createDraft.vEd=true;render();break;
@@ -3189,6 +3255,10 @@ document.addEventListener("click",e=>{
       if(!d.name){authErr="Dê um nome para a pelada.";render();$("cName").focus();break;}
       if(d.weekday==null){authErr="Escolha o dia da semana da pelada.";render();break;}
       if(!d.time){authErr="Escolha o horário da pelada.";render();break;}
+      d.local=($("cLoc").value||"").trim();d.cidade=($("cCid").value||"").trim();d.end=($("cEnd").value||"").trim();d.bairro=($("cBai").value||"").trim();d.uf=($("cUf").value||"").trim().toUpperCase();
+      if(!d.local){authErr="Informe o local da pelada (ex.: nome da quadra).";render();break;}
+      if(!d.cidade){authErr="Informe a cidade da pelada.";render();break;}
+      try{localStorage.setItem("op_city",d.cidade);}catch(e){}
       if(d.mensal===""||d.diaria===""){authErr="Informe a mensalidade e a diária. Se não cobra, coloque 0.";render();break;}
       authErr="";if(CLOUD){if(authBusy)break;authBusy=true;render();cloudCreatePelada(peladaState(d)).then(code=>{authBusy=false;enterPelada(code);setTimeout(()=>hud("Pelada criada · código "+code),200);},()=>{authBusy=false;authErr="Sem conexão. Confira a internet e tente de novo.";render();});break;}const code=createPelada(d);enterPelada(code);setTimeout(()=>hud("Pelada criada · código "+code),200);break;}
     case "goJoin":closeSheet();curP=null;S=null;G.sess.mode="peladas";G.sess.code=null;joinFound=null;joinDraft=null;joinErr="";screen="join";save();render();window.scrollTo(0,0);break;
@@ -3555,7 +3625,7 @@ document.addEventListener("click",e=>{
     case "openRound":openSheet({type:"round",id});break;
     case "goPro":setTab("pelada");break;
     case "plan":{const u=el.dataset.scope==="me"||!curP?meU():ownerU();setUserPlan(u,v);save();if(el.dataset.close)closeSheet();hud(v==="pro"?"Pro ativado":"Plano Grátis");
-      if(el.dataset.then==="create"){closeSheet();curP=null;S=null;G.sess.mode="peladas";createDraft={name:"",weekday:null,time:"",base:5,vagas:10,vEd:false,gk:false,mensal:"",diaria:""};screen="create";save();}render();break;}
+      if(el.dataset.then==="create"){closeSheet();curP=null;S=null;G.sess.mode="peladas";createDraft=newDraft();screen="create";save();}render();break;}
     case "utype":S.uniform.type=v;save();render();break;
     case "uniSel":S.uniI=+v;S.uniform=S.unis[S.uniI];save();render();break;
     case "uniNew":{if(S.unis.length>=4){hud("Máximo de 4 uniformes. Exclua um para criar outro");break;}const n=S.unis.length+1;S.unis.push({id:"u"+Date.now().toString(36),name:"Uniforme "+n,type:"colete",front:null,back:null,model:null,desc:""});S.uniI=S.unis.length-1;S.uniform=S.unis[S.uniI];save();render();break;}
@@ -3581,6 +3651,9 @@ document.addEventListener("input",e=>{
   else if(k==="obname"||k==="obfull"){if(k==="obname")obDraft.name=val;else obDraft.full=val;const x=$("obShow");if(x){const u=meU();x.innerHTML=`<div class="sh"><span>NA CARTA E NA LISTA, APARECER COMO</span></div>`+showSeg({name:obDraft.full||u.name,nick:obDraft.name,show:obDraft.show},"obshow");}}
   else if(k==="cfgpix"){G.cfg.pixFee=val.trim()||"0";save();}
   else if(k==="aemail")authVals.email=val;
+  else if(k==="cloc")createDraft.local=val;else if(k==="cend")createDraft.end=val;else if(k==="ccid")createDraft.cidade=val;else if(k==="cbai")createDraft.bairro=val;else if(k==="cuf")createDraft.uf=val.toUpperCase();
+  else if(k==="fdcid")fdFilt.cidade=val;else if(k==="fdbai")fdFilt.bairro=val;else if(k==="fdimin")fdFilt.imin=val;else if(k==="fdimax")fdFilt.imax=val;
+  else if(k&&k.startsWith("pub_")){if(!isOwner())return;const b=S.pelada.pub=Object.assign({on:false,local:"",end:"",cidade:"",bairro:"",uf:"",nota:""},S.pelada.pub||{});const f=k.slice(4);b[f]=f==="uf"?val.toUpperCase().slice(0,2):val.slice(0,f==="nota"?140:80);if(b.on&&(!b.local.trim()||!b.cidade.trim())){b.on=false;}save();}
   else if(k==="cname")createDraft.name=val;
   else if(k==="ctime")createDraft.time=val;
   else if(k==="cmensal")createDraft.mensal=val;

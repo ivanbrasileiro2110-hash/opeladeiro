@@ -1,0 +1,2 @@
+-- Aplicada via Supabase MCP em 2026-12-10: op_norm, join_requests (+RLS), search_peladas, request_join, answer_join.
+-- Fonte da verdade: banco (migração "busca_de_peladas" e "join_requests_grant_select").
