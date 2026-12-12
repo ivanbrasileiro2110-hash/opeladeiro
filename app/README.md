@@ -17,7 +17,7 @@ O app nativo é o mesmo site (`index.html`) dentro de um aplicativo. O ID é `ap
 - Android: projeto no Firebase com o app `app.opeladeiro`, `google-services.json` em `android/app/`.
 - iOS: capability Push Notifications no Xcode + chave APNs (.p8) enviada ao Firebase.
 - No site e no app instalado pelo navegador as notificações já funcionam por Web Push (função `send-push`).
-- Falta: no app nativo, registrar o token com `@capacitor/push-notifications` e enviar por FCM. Fica para a versão 1.1.
+- App nativo: o código já registra o token (`@capacitor/push-notifications`) e a função `send-push` envia por FCM v1. Falta só configurar: secret `FCM_SERVICE_ACCOUNT` (JSON da conta de serviço do Firebase) no Supabase, `google-services.json` no Android e a chave APNs no Firebase para iOS. Depois do build, testar em 2 aparelhos reais.
 
 ## Links obrigatórios nas lojas
 - Política de privacidade: /privacidade/ · Termos: /termos/ · Exclusão de conta: Perfil > Excluir minha conta (dentro do app)

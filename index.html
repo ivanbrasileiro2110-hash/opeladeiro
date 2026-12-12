@@ -1195,7 +1195,7 @@ function doLogin(u,isNew){G.sess={uid:u.id,mode:"peladas",code:null};u.lastLogin
 function logout(){if(CLOUD)cloudLogout();G.sess=null;closeSheet();curP=null;S=null;screen="welcome";authErr="";save();render();window.scrollTo(0,0);}
 function newCode(){let c;do{G.seq++;c="OP"+String(G.seq).padStart(4,"0");}while(pByCode(c));return c;}
 function peladaState(d){const u=meU();const owner=newPlayer({name:dispName(u),pos:u.pos||"AUTO",photo:u.photo,uid:u.id});
-  const st={scale:99,pelada:{name:d.name,base:d.base,plan:u.plan,fixedGK:!!d.gk,matchMin:null,weekday:d.weekday,time:d.time,waLink:"",lista:{vagas:d.vagas||d.base*2},pub:{on:!!d.pub,local:d.local||"",end:d.end||"",cidade:d.cidade||"",bairro:d.bairro||"",uf:(d.uf||"").toUpperCase(),nota:""}},uniform:{type:"colete",front:null,back:null,model:null,desc:""},
+  const st={scale:99,pelada:{name:d.name,base:d.base,plan:u.plan,fixedGK:!!d.gk,matchMin:null,weekday:d.weekday,time:d.time,waLink:"",lista:{vagas:d.vagas||d.base*2},pub:{mode:d.mode||"off",local:d.local||"",end:d.end||"",cidade:d.cidade||"",bairro:d.bairro||"",uf:(d.uf||"").toUpperCase(),nota:""}},uniform:{type:"colete",front:null,back:null,model:null,desc:""},
     players:[owner],rounds:[],session:null,lastDraw:null,ownerId:owner.id,me:owner.id,tempAdminId:null,live:null,nudges:[],cx:{pix:"",mensal:String(d.mensal||"60"),diaria:String(d.diaria||"20"),venc:10,types:{},pays:{},dpays:{},informed:{},desp:[],ent:[]}};
   fixState(st);return st;}
 function createPelada(d){const u=meU();const code=newCode();const st=peladaState(d);G.peladas.push({id:uid(),code,ownerUid:u.id,createdAt:Date.now(),state:st});save();return code;}
@@ -2046,11 +2046,13 @@ function pcard(P){const st=P.state,u=meU(),r=roleIn(P,u);
   <div class="chipline"><span class="pill ${r==="Peladeiro"?"":"gold"}">${r}</span>${st.pelada.plan==="pro"?'<span class="pill gold">Plano Pro</span>':'<span class="pill">Plano Grátis</span>'}${st.session?'<span class="pill gold">Votação aberta</span>':""}${r==="Dono de Pelada"&&st.pelada.plan!=="pro"&&(st.nudges||[]).length?`<span class="pill warn">${st.nudges.length} pedido${st.nudges.length>1?"s":""} de Pro</span>`:""}</div></button>`;}
 
 /* ===== Achar pelada (busca pública, opt-in) ===== */
-function newDraft(){let c="";try{c=localStorage.getItem("op_city")||"";}catch(e){}return {name:"",weekday:null,time:"",base:5,vagas:10,vEd:false,gk:false,mensal:"",diaria:"",local:"",end:"",cidade:c,bairro:"",uf:"",pub:true};}
-function pubOf(pl){const p=(pl&&pl.pub)||{};return {on:!!p.on,local:p.local||"",end:p.end||"",cidade:p.cidade||"",bairro:p.bairro||"",uf:p.uf||"",nota:p.nota||""};}
+function newDraft(){let c="";try{c=localStorage.getItem("op_city")||"";}catch(e){}return {name:"",weekday:null,time:"",base:5,vagas:10,vEd:false,gk:false,mensal:"",diaria:"",local:"",end:"",cidade:c,bairro:"",uf:"",mode:"off"};}
+function pubOf(pl){const p=(pl&&pl.pub)||{};return {mode:["aprov","aberta"].includes(p.mode)?p.mode:"off",local:p.local||"",end:p.end||"",cidade:p.cidade||"",bairro:p.bairro||"",uf:p.uf||"",nota:p.nota||""};}
 let fdFilt={cidade:"",bairro:"",wd:[],per:"",imin:"",imax:""},fdRes=null,fdBusy=false,fdErr="",fdSent={},jrList=null,jrAt=0,jrCode="";
 const FD_PER={m:[0,719],t:[720,1079],n:[1080,1439]};
 function fdWhen(r){return (r.weekday!=null?WDs[r.weekday]:"")+(r.time?" · "+r.time:"");}
+const PUB_MODES=[["off","Fechada","Só entra com o código. Não aparece na busca."],["aprov","Mediante aprovação","Aparece na busca; você aceita ou recusa cada pedido."],["aberta","Aberta","Aparece na busca; quem quiser entra direto."]];
+function pubSeg(cur,act,dis){return `<div class="chips">${PUB_MODES.map(m=>`<button data-act="${act}" data-v="${m[0]}" aria-pressed="${cur===m[0]}" ${dis?"disabled":""}>${m[1]}</button>`).join("")}</div><p class="sf" style="padding-top:8px">${esc((PUB_MODES.find(m=>m[0]===cur)||PUB_MODES[0])[2])}</p>`;}
 function viewFind(){
   const f=fdFilt,sel=(a,l)=>`<button data-act="${a}" data-v="${l[0]}" aria-pressed="${f.per===l[0]}">${l[1]}</button>`;
   const cards=(fdRes||[]).map(r=>{const sent=fdSent[r.code]||r.pedido;
@@ -2058,9 +2060,9 @@ function viewFind(){
     <div class="status" style="margin-top:6px">📍 ${esc([r.local,r.bairro,[r.cidade,r.uf].filter(Boolean).join("/")].filter(Boolean).join(" · "))}</div>${r.end?`<div class="status">${esc(r.end)}</div>`:""}
     <div class="status">${r.n} peladeiro${r.n===1?"":"s"}${r.idade!=null?" · idade média "+Math.round(r.idade)+" anos":""}${r.base?" · "+r.base+" por time":""}${r.dono?" · Dono: "+esc(r.dono):""}</div>
     ${r.nota?`<div class="note" style="margin-top:8px">${esc(r.nota)}</div>`:""}
-    <button class="btn ${sent?"ghost":""}" data-act="fdReq" data-v="${esc(r.code)}" style="margin-top:12px" ${sent?"disabled":""}>${sent?"Pedido enviado · aguarde o dono":"Pedir para entrar"}</button></div>`;}).join("");
+    <button class="btn ${sent?"ghost":""}" data-act="fdReq" data-v="${esc(r.code)}" style="margin-top:12px" ${sent?"disabled":""}>${sent?"Pedido enviado · aguarde o dono":r.mode==="aberta"?"Entrar na pelada":"Pedir para entrar"}</button></div>`;}).join("");
   return `<button class="back" data-act="joinBack">‹ Minhas peladas</button>
-  <div class="hero" style="padding-top:6px"><div class="eyebrow">Descobrir</div><h1>Achar uma pelada</h1><p class="sub">Peladas abertas a novos jogadores. O dono recebe seu pedido e decide se aceita.</p></div>
+  <div class="hero" style="padding-top:6px"><div class="eyebrow">Descobrir</div><h1>Achar uma pelada</h1><p class="sub">Peladas que aceitam novos jogadores. Algumas são abertas e outras o dono aprova pedido a pedido.</p></div>
   <div class="section"><div class="sh"><span>ONDE</span></div><div class="group">
     <div class="cell"><label class="lbl" for="fCid">Cidade</label><input class="inl" id="fCid" data-input="fdcid" value="${esc(f.cidade)}" placeholder="Ex.: Belo Horizonte" autocomplete="off"></div>
     <div class="cell"><label class="lbl" for="fBai">Bairro</label><input class="inl" id="fBai" data-input="fdbai" value="${esc(f.bairro)}" placeholder="Opcional" autocomplete="off"></div></div></div>
@@ -2079,7 +2081,7 @@ function fdRun(){if(fdBusy)return;if(!CLOUD){fdErr="A busca funciona com a conta
   fdBusy=true;fdErr="";render();try{if(f.cidade)localStorage.setItem("op_city",f.cidade);}catch(e){}
   sb.rpc("search_peladas",{p_cidade:f.cidade.trim()||null,p_bairro:f.bairro.trim()||null,p_wd:f.wd.length?f.wd:null,p_h_ini:pr[0],p_h_fim:pr[1],p_idade_min:n(f.imin),p_idade_max:n(f.imax)}).then(({data,error})=>{fdBusy=false;if(error){fdErr="Não deu para buscar agora. Tente de novo.";fdRes=null;}else fdRes=Array.isArray(data)?data:[];if(screen==="find")render();});}
 function fdReq(code){if(!CLOUD||fdSent[code])return;fdSent[code]=1;render();
-  sb.rpc("request_join",{p_code:code,p_msg:""}).then(({error})=>{if(error){const m=String(error.message||"");delete fdSent[code];
+  sb.rpc("request_join",{p_code:code,p_msg:""}).then(({data,error})=>{if(!error&&data&&data.open){delete fdSent[code];openJoinCloud(code);return;}if(error){const m=String(error.message||"");delete fdSent[code];
     hud(/already_member/.test(m)?"Você já está nessa pelada":/too_many/.test(m)?"Muitos pedidos pendentes. Aguarde respostas.":/declined_recently/.test(m)?"O dono recusou há pouco. Tente depois.":/not_public/.test(m)?"Essa pelada saiu da busca":"Erro ao enviar o pedido");}else hud("Pedido enviado!");if(screen==="find")render();});}
 function loadJr(){jrAt=Date.now();if(!CLOUD||!curP)return;const code=curP.code;
   sb.from("join_requests").select("id,name,msg,created_at").eq("pelada_code",code).eq("status","pendente").order("created_at").then(({data})=>{if(curP&&curP.code===code){jrList=data||[];if(screen==="app"&&tab==="pelada")render();}});}
@@ -2088,8 +2090,9 @@ function viewPubCfg(){if(!isOwner())return "";const b=pubOf(S.pelada),inp=(id,k,
   const reqs=(jrList||[]).map(r=>`<div class="cell"><span class="grow"><b>${esc(r.name)}</b><br><span class="sf" style="padding:0">Quer entrar na pelada</span></span><button class="pill gold" data-act="jrYes" data-id="${r.id}">Aceitar</button><button class="pill" data-act="jrNo" data-id="${r.id}" style="margin-left:6px">Recusar</button></div>`).join("");
   return `<div class="section"><div class="sh"><span>ONDE ACONTECE E BUSCA</span></div><div class="group">
     ${inp("pLoc","pub_local","Local","Ex.: Quadra do Parque",b.local)}${inp("pEnd","pub_end","Endereço","Rua, número (opcional)",b.end)}${inp("pCid","pub_cidade","Cidade","Belo Horizonte",b.cidade)}${inp("pBai","pub_bairro","Bairro","Opcional",b.bairro)}${inp("pUf","pub_uf","UF","MG",b.uf,'maxlength="2" autocapitalize="characters"')}${inp("pNota","pub_nota","Recado","Ex.: nível médio, traz colete (opcional)",b.nota,'maxlength="140"')}
-    <div class="cell"><span class="grow">Aparecer na busca de peladas</span><button class="pill ${b.on?"gold":""}" data-act="pubToggle" aria-pressed="${b.on}">${b.on?"Sim":"Não"}</button></div></div>
-    <p class="sf">Na busca aparecem nome, dia, horário, local, quantidade de jogadores e idade média. Nomes e fotos nunca aparecem. Quem pedir para entrar só entra se você aceitar.</p></div>
+  </div>
+    <div class="sh" style="margin-top:14px"><span>QUEM PODE ACHAR SUA PELADA</span></div>${pubSeg(b.mode,"pubMode")}
+    <p class="sf">Na busca aparecem nome, dia, horário, local, endereço (se você preencher), quantidade de jogadores e idade média. Nomes e fotos dos jogadores nunca aparecem. Em "mediante aprovação", só entra quem você aceitar.</p></div>
   ${reqs?`<div class="section"><div class="sh"><span>PEDIDOS PARA ENTRAR · ${jrList.length}</span></div><div class="group">${reqs}</div></div>`:""}`;}
 function viewHome(){const u=meU(),all=myPeladas(u);
   return `${BRAND}<div class="hero"><div class="eyebrow">Olá, ${esc(u.nick||u.name.split(" ")[0])}</div><h1>Minhas peladas</h1>${all.length?"":`<p class="sub">Como você quer começar?</p>`}</div>
@@ -2119,8 +2122,9 @@ function viewCreate(){const d=createDraft||newDraft();
     <div class="cell"><label class="lbl" for="cCid">Cidade</label><input class="inl" id="cCid" data-input="ccid" placeholder="Ex.: Belo Horizonte" value="${esc(d.cidade)}" autocomplete="off"></div>
     <div class="cell"><label class="lbl" for="cBai">Bairro</label><input class="inl" id="cBai" data-input="cbai" placeholder="Opcional" value="${esc(d.bairro)}" autocomplete="off"></div>
     <div class="cell"><label class="lbl" for="cUf">UF</label><input class="inl" id="cUf" data-input="cuf" placeholder="MG" maxlength="2" autocapitalize="characters" value="${esc(d.uf)}" autocomplete="off"></div>
-    <div class="cell"><span class="grow">Aparecer na busca de peladas</span><button class="pill ${d.pub?"gold":""}" data-act="cPub" aria-pressed="${d.pub}">${d.pub?"Sim":"Não"}</button></div></div>
-    <p class="sf">Com a busca ligada, quem procura uma pelada na sua região acha a sua pelo dia, horário, local e idade média, e pede para entrar. Você aceita ou recusa cada pedido. Dá para desligar em Ajustes.</p></div>
+  </div>
+    <div class="sh" style="margin-top:14px"><span>QUEM PODE ACHAR SUA PELADA</span></div>${pubSeg(d.mode,"cMode")}
+    <p class="sf">Padrão: fechada. Se abrir, outras pessoas acham a pelada pelo dia, horário, local e idade média. Nomes e fotos dos jogadores nunca aparecem. Dá para mudar quando quiser em Ajustes.</p></div>
   <div class="section"><div class="sh"><span>TIMES E VAGAS</span></div><div class="group">
     <div class="cell"><span class="grow">Jogadores por time</span>${stp("cBase",d.base,2,11)}</div>
     <div class="cell"><span class="grow">Vagas na lista</span>${stp("cVag",d.vagas,2,60)}</div>
@@ -3238,14 +3242,14 @@ document.addEventListener("click",e=>{
     case "openPelada":enterPelada(v);break;
     case "newPelada":{const u=meU();if(!userPro(u)&&ownedBy(u).length>=G.cfg.freePeladas){openSheet({type:"upsell",what:"Mais de uma pelada ao mesmo tempo",scope:"me",then:"create"});break;}
       closeSheet();curP=null;S=null;G.sess.mode="peladas";G.sess.code=null;createDraft=newDraft();authErr="";screen="create";save();render();window.scrollTo(0,0);break;}
-    case "cPub":createDraft.pub=!createDraft.pub;render();break;
+    case "cMode":createDraft.mode=v;render();break;
     case "goFind":closeSheet();curP=null;S=null;G.sess.mode="peladas";G.sess.code=null;fdRes=null;fdErr="";if(!fdFilt.cidade){try{fdFilt.cidade=localStorage.getItem("op_city")||"";}catch(e){}}screen="find";save();render();window.scrollTo(0,0);break;
     case "fdWd":{const k=+v,i=fdFilt.wd.indexOf(k);if(i<0)fdFilt.wd.push(k);else fdFilt.wd.splice(i,1);render();break;}
     case "fdPer":fdFilt.per=v;render();break;
     case "fdRun":fdRun();break;
     case "fdReq":fdReq(v);break;
-    case "pubToggle":{if(!isOwner())break;const b=S.pelada.pub=Object.assign({on:false,local:"",end:"",cidade:"",bairro:"",uf:"",nota:""},S.pelada.pub||{});
-      if(!b.on&&(!b.local.trim()||!b.cidade.trim())){hud("Preencha local e cidade primeiro");break;}b.on=!b.on;save();render();hud(b.on?"Sua pelada aparece na busca":"Sua pelada saiu da busca");break;}
+    case "pubMode":{if(!isOwner())break;const b=S.pelada.pub=Object.assign({mode:"off",local:"",end:"",cidade:"",bairro:"",uf:"",nota:""},S.pelada.pub||{});
+      if(v!=="off"&&(!b.local.trim()||!b.cidade.trim()||S.pelada.weekday==null||!S.pelada.time)){hud("Preencha local, cidade, dia e horário primeiro");break;}b.mode=v;save();render();hud(v==="off"?"Sua pelada saiu da busca":v==="aberta"?"Pelada aberta: aparece na busca":"Aparece na busca, com aprovação");break;}
     case "jrYes":case "jrNo":{if(!isOwner()||!CLOUD)break;sb.rpc("answer_join",{p_id:id,p_ok:a==="jrYes"}).then(({error})=>{if(error)hud("Erro ao responder");else hud(a==="jrYes"?"Aceito! A pessoa foi avisada com o código.":"Pedido recusado");jrList=(jrList||[]).filter(r=>r.id!==id);render();});break;}
     case "cWd":createDraft.weekday=createDraft.weekday===+v?null:+v;render();break;
     case "cBase":createDraft.base=Math.max(2,Math.min(11,createDraft.base+ +v));if(!createDraft.vEd)createDraft.vagas=createDraft.base*2;render();break;
@@ -3653,7 +3657,7 @@ document.addEventListener("input",e=>{
   else if(k==="aemail")authVals.email=val;
   else if(k==="cloc")createDraft.local=val;else if(k==="cend")createDraft.end=val;else if(k==="ccid")createDraft.cidade=val;else if(k==="cbai")createDraft.bairro=val;else if(k==="cuf")createDraft.uf=val.toUpperCase();
   else if(k==="fdcid")fdFilt.cidade=val;else if(k==="fdbai")fdFilt.bairro=val;else if(k==="fdimin")fdFilt.imin=val;else if(k==="fdimax")fdFilt.imax=val;
-  else if(k&&k.startsWith("pub_")){if(!isOwner())return;const b=S.pelada.pub=Object.assign({on:false,local:"",end:"",cidade:"",bairro:"",uf:"",nota:""},S.pelada.pub||{});const f=k.slice(4);b[f]=f==="uf"?val.toUpperCase().slice(0,2):val.slice(0,f==="nota"?140:80);if(b.on&&(!b.local.trim()||!b.cidade.trim())){b.on=false;}save();}
+  else if(k&&k.startsWith("pub_")){if(!isOwner())return;const b=S.pelada.pub=Object.assign({mode:"off",local:"",end:"",cidade:"",bairro:"",uf:"",nota:""},S.pelada.pub||{});const f=k.slice(4);b[f]=f==="uf"?val.toUpperCase().slice(0,2):val.slice(0,f==="nota"?140:80);if(b.mode!=="off"&&(!b.local.trim()||!b.cidade.trim())){b.mode="off";}save();}
   else if(k==="cname")createDraft.name=val;
   else if(k==="ctime")createDraft.time=val;
   else if(k==="cmensal")createDraft.mensal=val;
@@ -3739,12 +3743,22 @@ const Billing=(function(){
 })();
 const Push=(function(){
   const PUB="BKQlIsvlNM_wrJauHrF5M4BsMTB-JdYva50F9gkOtzQJBG0d4J9pVzVwQGQBcvwexvCLKwa4PuJ-VFQYG1ojO70";
-  const ok=!!(CLOUD&&"serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window);
-  const o={ok:ok,on:false,busy:false};
+  const NAT=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform()&&Capacitor.Plugins&&Capacitor.Plugins.PushNotifications);
+  const ok=!!(CLOUD&&(NAT||("serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window)));
+  const o={ok:ok,on:false,busy:false,native:NAT};
+  const natTok=function(){try{return localStorage.getItem("op_fcm")||"";}catch(e){return "";}};
+  const natReg=function(){const PN=Capacitor.Plugins.PushNotifications;
+    return new Promise(function(res,rej){let done=false;
+      PN.addListener("registration",function(t){if(done)return;done=true;const uid=Cloud.uid;if(!uid){rej(new Error("uid"));return;}
+        try{localStorage.setItem("op_fcm",t.value);}catch(e){}
+        sb.from("push_subscriptions").upsert({endpoint:"fcm:"+t.value,user_id:uid,kind:"fcm"},{onConflict:"endpoint"}).then(function(r){r.error?rej(r.error):res(true);});});
+      PN.addListener("registrationError",function(e){if(!done){done=true;rej(e);}});
+      PN.register();});};
   const b64=function(v){const p="=".repeat((4-v.length%4)%4),r=atob((v+p).replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from(r,function(c){return c.charCodeAt(0)});};
-  o.refresh=async function(){if(!ok)return;try{const r=await navigator.serviceWorker.ready;const s=await r.pushManager.getSubscription();o.on=!!s&&Notification.permission==="granted";}catch(e){}};
+  o.refresh=async function(){if(!ok)return;if(NAT){try{const PN=Capacitor.Plugins.PushNotifications,pm=await PN.checkPermissions();if(pm.receive==="granted"){o.on=true;natReg().catch(function(){});}else o.on=false;}catch(e){}return;}try{const r=await navigator.serviceWorker.ready;const s=await r.pushManager.getSubscription();o.on=!!s&&Notification.permission==="granted";}catch(e){}};
   o.enable=async function(){
     if(!ok||o.busy)return false;o.busy=true;
+    if(NAT){try{const PN=Capacitor.Plugins.PushNotifications;let pm=await PN.requestPermissions();if(pm.receive!=="granted"){hud("Notificações bloqueadas nos ajustes do celular");return false;}await natReg();o.on=true;hud("Notificações ativadas");return true;}catch(e){hud("Não deu para ativar as notificações");return false;}finally{o.busy=false;}}
     try{
       const perm=await Notification.requestPermission();if(perm!=="granted"){hud("Notificações bloqueadas no navegador");return false;}
       const r=await navigator.serviceWorker.ready;let s=await r.pushManager.getSubscription();
@@ -3755,6 +3769,7 @@ const Push=(function(){
     }catch(e){hud("Não deu para ativar as notificações");return false;}finally{o.busy=false;}
   };
   o.disable=async function(){
+    if(NAT){try{const t=natTok();if(t)await sb.from("push_subscriptions").delete().eq("endpoint","fcm:"+t);try{localStorage.removeItem("op_fcm");}catch(e){}}catch(e){}o.on=false;hud("Notificações desativadas no app (para parar de vez, use os ajustes do celular)");return;}
     try{const r=await navigator.serviceWorker.ready;const s=await r.pushManager.getSubscription();if(s){await sb.from("push_subscriptions").delete().eq("endpoint",s.endpoint);await s.unsubscribe();}}catch(e){}
     o.on=false;hud("Notificações desativadas");
   };
@@ -3766,7 +3781,7 @@ const Push=(function(){
 })();
 Push.refresh();
 (async function boot(){const m=(location.pathname+" "+location.hash).match(/convite\/?((?:SP|OP)\d{4,6})/i);if(m)pendingCode=normCode(m[1]);try{pendingClaim=new URLSearchParams(location.search).get("eu")||"";}catch(e){}applyTheme();
-  if(CLOUD){try{await cloudStart();}catch(e){return;}if(screen==="offline"||screen==="newpass")return;inboxPull();try{Billing.init(Cloud.uid);}catch(e){}}
+  if(CLOUD){try{await cloudStart();}catch(e){return;}if(screen==="offline"||screen==="newpass")return;inboxPull();try{Billing.init(Cloud.uid);}catch(e){}try{Push.refresh();}catch(e){}}
   const u=meU();
   if(u&&pendingCode){goHome("peladas");return;}
   if(u){if(G.sess.code&&pByCode(G.sess.code)){enterPelada(G.sess.code);return;}goHome(G.sess.mode||"peladas");return;}
