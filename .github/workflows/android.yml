@@ -1,0 +1,100 @@
+name: Android (.aab)
+
+# Gera o pacote Android do Opeladeiro (app.opeladeiro).
+# Rodar manualmente em Actions > "Android (.aab)" > Run workflow,
+# ou automaticamente quando este arquivo / app/ / package.json mudam.
+# Assinatura: se os 4 segredos abaixo existirem no repositório, o .aab sai assinado;
+# senão sai sem assinatura (serve para conferir o build, mas a Play não aceita).
+#   ANDROID_KEYSTORE_B64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/android.yml"
+      - "app/**"
+      - "package.json"
+      - "capacitor.config.json"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Dependências
+        run: npm install --no-audit --no-fund
+
+      - name: Preparar www e projeto Android
+        run: |
+          node app/prepare-www.js
+          npx cap add android
+          npx cap sync android
+
+      - name: Versão e ícone
+        run: |
+          cd android/app
+          VC=$(( ${{ github.run_number }} + 100 ))
+          sed -i "s/versionCode [0-9]*/versionCode $VC/; s/versionName \"[^\"]*\"/versionName \"1.0.$VC\"/" build.gradle
+          grep -nE "versionCode|versionName" build.gradle
+          # ícone do app a partir do ícone do site (substitui o ícone padrão do Capacitor)
+          RES=src/main/res
+          rm -rf $RES/mipmap-anydpi-v26 $RES/drawable-v24 $RES/drawable/ic_launcher_background.xml 2>/dev/null || true
+          for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
+            n=${d%%:*}; s=${d##*:}
+            mkdir -p $RES/mipmap-$n
+            convert ../../icons/icon-512.png -resize ${s}x${s} $RES/mipmap-$n/ic_launcher.png
+            cp $RES/mipmap-$n/ic_launcher.png $RES/mipmap-$n/ic_launcher_round.png
+            cp $RES/mipmap-$n/ic_launcher.png $RES/mipmap-$n/ic_launcher_foreground.png
+          done
+
+      - name: Build do .aab
+        working-directory: android
+        run: ./gradlew bundleRelease --no-daemon
+
+      - name: Assinar (se houver chave)
+        run: |
+          AAB=$(ls android/app/build/outputs/bundle/release/*.aab | head -1)
+          cp "$AAB" opeladeiro-unsigned.aab
+          if [ -n "$ANDROID_KEYSTORE_B64" ]; then
+            echo "$ANDROID_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.keystore"
+            cp "$AAB" opeladeiro.aab
+            jarsigner -keystore "$RUNNER_TEMP/upload.keystore" \
+              -storepass:env ANDROID_KEYSTORE_PASSWORD -keypass:env ANDROID_KEY_PASSWORD \
+              opeladeiro.aab "$ANDROID_KEY_ALIAS"
+            jarsigner -verify opeladeiro.aab | head -3
+            rm -f "$RUNNER_TEMP/upload.keystore"
+            echo "ASSINADO=sim" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Sem chave de assinatura: o .aab sai SEM assinatura (a Google Play não aceita)."
+            echo "ASSINADO=nao" >> "$GITHUB_ENV"
+          fi
+
+      - name: Guardar o .aab
+        uses: actions/upload-artifact@v4
+        with:
+          name: opeladeiro-aab-${{ github.run_number }}-assinado-${{ env.ASSINADO }}
+          path: |
+            opeladeiro.aab
+            opeladeiro-unsigned.aab
+          if-no-files-found: ignore
+          retention-days: 30
