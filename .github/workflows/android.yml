@@ -59,13 +59,19 @@ jobs:
           # ícone do app a partir do ícone do site (substitui o ícone padrão do Capacitor)
           RES=src/main/res
           rm -rf $RES/mipmap-anydpi-v26 $RES/drawable-v24 $RES/drawable/ic_launcher_background.xml 2>/dev/null || true
-          for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
-            n=${d%%:*}; s=${d##*:}
-            mkdir -p $RES/mipmap-$n
-            convert ../../icons/icon-512.png -resize ${s}x${s} $RES/mipmap-$n/ic_launcher.png
-            cp $RES/mipmap-$n/ic_launcher.png $RES/mipmap-$n/ic_launcher_round.png
-            cp $RES/mipmap-$n/ic_launcher.png $RES/mipmap-$n/ic_launcher_foreground.png
-          done
+          python3 -m pip install --quiet --break-system-packages pillow
+          python3 - <<'PY'
+          from PIL import Image
+          import shutil, os
+          res = "src/main/res"
+          src = Image.open("../../icons/icon-512.png").convert("RGBA")
+          for n, s in (("mdpi",48),("hdpi",72),("xhdpi",96),("xxhdpi",144),("xxxhdpi",192)):
+              d = f"{res}/mipmap-{n}"
+              os.makedirs(d, exist_ok=True)
+              src.resize((s, s), Image.LANCZOS).save(f"{d}/ic_launcher.png")
+              shutil.copy(f"{d}/ic_launcher.png", f"{d}/ic_launcher_round.png")
+              shutil.copy(f"{d}/ic_launcher.png", f"{d}/ic_launcher_foreground.png")
+          PY
 
       - name: Build do .aab
         working-directory: android
