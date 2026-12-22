@@ -6,22 +6,23 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type" };
 const j = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
 const DAILY = { char: 2, u3d: 4 } as Record<string, number>;
-const MONTHLY = { char: 2, u3d: 8 } as Record<string, number>; // mês de Brasília (renova dia 1)
+const MONTHLY = { char: 2, u3d: 4 } as Record<string, number>; // mês de Brasília (renova dia 1)
 
 async function gemini(prompt: string, images: { mime: string; b64: string }[]) {
   const key = Deno.env.get("GEMINI_API_KEY");
   if (!key) return { error: "not_configured" };
-  const model = Deno.env.get("AI_MODEL") || "gemini-2.5-flash-image";
+  const model = Deno.env.get("AI_MODEL") || "gemini-3.1-flash-image";
   const parts: any[] = [{ text: prompt }, ...images.map((i) => ({ inline_data: { mime_type: i.mime, data: i.b64 } }))];
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key },
     body: JSON.stringify({ contents: [{ parts }], generationConfig: { responseModalities: ["IMAGE"] } }),
   });
-  if (!r.ok) return { error: "provider_" + r.status };
+  if (!r.ok) { console.error("gemini_error", model, r.status, (await r.text()).slice(0, 400)); return { error: "provider_" + r.status }; }
   const d = await r.json();
   const p = (d?.candidates?.[0]?.content?.parts || []).find((x: any) => x.inlineData || x.inline_data);
   const inl = p?.inlineData || p?.inline_data;
-  if (!inl?.data) return { error: "no_image" };
+  if (!inl?.data) { console.error("gemini_no_image", model, JSON.stringify(d?.candidates?.[0]?.finishReason || d?.promptFeedback || "").slice(0, 300)); return { error: "no_image" }; }
+  console.log("gemini_ok", model, JSON.stringify(d?.usageMetadata || {}));
   return { image: `data:${inl.mimeType || inl.mime_type || "image/png"};base64,${inl.data}` };
 }
 

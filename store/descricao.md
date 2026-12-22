@@ -29,9 +29,9 @@ O Opeladeiro organiza o futebol com os amigos sem grupo bagunçado nem planilha 
 Grátis para começar. Convide a galera por link e pronto.
 
 PLANO PRO (assinatura opcional)
-O Pro libera peladeiros ilimitados, votação do craque com nível que evolui, lista automática com espera, caixinha com comprovantes e multas, campeonato todo mês e personagem e uniforme 3D por IA (até 2 personagens por pessoa e 8 uniformes por pelada, por mês).
-• R$ 24,90 por mês, assinatura com renovação automática.
-• O pagamento é cobrado na sua conta da App Store ou do Google Play na confirmação da compra e renova sozinho todo mês, a menos que você cancele pelo menos 24 horas antes do fim do período.
+O Pro libera peladeiros ilimitados, votação do craque com nível que evolui, lista automática com espera, caixinha com comprovantes e multas, campeonato todo mês e personagem e uniforme 3D por IA (até 2 personagens por pessoa e 4 uniformes por pelada, por mês).
+• R$ 19,90 por mês ou R$ 179,00 por ano, assinatura com renovação automática. Só o organizador da pelada assina; os jogadores não pagam.
+• O pagamento é cobrado na sua conta da App Store ou do Google Play na confirmação da compra e renova sozinho no fim de cada período (mês ou ano), a menos que você cancele pelo menos 24 horas antes do fim do período.
 • Cancele quando quiser nos ajustes de assinaturas da sua conta da loja. O Pro continua até o fim do período já pago. Sem multa.
 • Também há o campeonato avulso (R$ 9,90, compra única, sem renovação).
 Termos de uso: https://opeladeiro.vercel.app/termos/ · Privacidade: https://opeladeiro.vercel.app/privacidade/
