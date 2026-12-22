@@ -110,7 +110,7 @@ button.cell:active{background:rgba(var(--ov),.05)}
 
 /* avatar */
 .ava{width:40px;height:40px;border-radius:50%;flex:none;background:linear-gradient(145deg,var(--green),var(--deep));display:grid;place-items:center;font-weight:700;font-size:14px;color:var(--lime);overflow:hidden;box-shadow:0 0 0 1.5px rgba(var(--acc-rgb),.35)}
-.ava img{width:100%;height:100%;object-fit:cover}
+.ava img{width:100%;height:100%;object-fit:cover;object-position:50% 22%}
 .ava.sm{width:30px;height:30px;font-size:11px}
 
 /* chips */
@@ -678,6 +678,7 @@ const lsDel=k=>{try{localStorage.removeItem(k)}catch(e){}};
 const imgCache={};
 function img(key){if(!key)return null;if(key in imgCache)return imgCache[key];const v=lsGet("img:"+key);imgCache[key]=v;if(!v&&CLOUD)cloudImgFetch(key);return v;}
 function setImg(key,data){imgCache[key]=data||null;cloudImg(key,data);if(data){if(!lsSet("img:"+key,data))hud("Memória do navegador cheia");}else lsDel("img:"+key);}
+const WEB=(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform())||!/^https?:$/.test(location.protocol)||/^(localhost|127\.)/.test(location.hostname)?"https://opeladeiro.com.br":location.origin;
 const uid=()=>Math.random().toString(36).slice(2,9);
 function newPlayer(o){return Object.assign({id:uid(),name:"",a:50,d:50,gk:50,on:true,pos:"AUTO",photo:null,art:null,artPose:null,birth:"",h:null,w:null,games:0,mvp:0},o);}
 function normTxt(t){return String(t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();}
@@ -955,7 +956,7 @@ const authMsg=e=>{const m=String(e&&e.message||e||"");
   if(/fetch|network|failed/i.test(m))return "Sem conexão. Confira a internet e tente de novo.";
   return "Não deu certo: "+m;};
 async function cloudAuth(su,nm,em,pw){authBusy=true;authInfo="";render();
-  try{let r;if(su)r=await sb.auth.signUp({email:em,password:pw,options:{data:{name:nm},emailRedirectTo:location.origin+"/"}});
+  try{let r;if(su)r=await sb.auth.signUp({email:em,password:pw,options:{data:{name:nm},emailRedirectTo:WEB+"/"}});
     else r=await sb.auth.signInWithPassword({email:em,password:pw});
     if(r.error){authBusy=false;authErr=authMsg(r.error);render();return;}
     if(su&&r.data.user&&Array.isArray(r.data.user.identities)&&!r.data.user.identities.length){authBusy=false;authErr="Esse e-mail já tem conta. Toque em Entrar.";render();return;}
@@ -1213,7 +1214,7 @@ function joinPelada(){const u=meU(),P=pByCode(joinFound);if(!u||!P)return;const 
   pendingCode="";if(location.hash)try{history.replaceState(null,"",location.pathname+location.search);}catch(e){}joinPrev=null;
   enterPelada(P.code);hud("Você entrou em "+st.pelada.name);}
 function setUserPhoto(u,data){const key="up_"+u.id;setImg(key,data);u.photo=key;G.peladas.forEach(P=>P.state.players.forEach(p=>{if(p.uid===u.id)p.photo=key;}));save();}
-function inviteURL(){return (CLOUD?location.origin:"https://opeladeiro.com.br")+"/convite/"+curP.code;}
+function inviteURL(){return WEB+"/convite/"+curP.code;}
 function qrSVG(t){try{const q=qrcode(0,"M");q.addData(t);q.make();return q.createSvgTag(5,0);}catch(e){return `<div class="bigcode" style="color:#0A2416;font-size:30px">${esc(curP.code)}</div>`;}}
 const agendaOf=st=>{const w=st.pelada.weekday,t=st.pelada.time;if(w==null&&!t)return "";
   const d=w==null?"":w===0?"Todo domingo":w===6?"Todo sábado":"Toda "+WD[w].toLowerCase()+"-feira";return (d+(t?(d?" às ":"Às ")+t:"")).trim();};
@@ -2018,7 +2019,7 @@ function viewWelcome(){
   <div class="feats"><span>⚖️ Sorteio equilibrado</span><span>⏱️ Jogo ao vivo</span><span>⭐ Resenha e craque</span></div>
   ${pendingCode?`<div class="banner info"><span class="grow">Você recebeu um convite para a pelada <b>${esc(pendingCode)}</b>.</span></div>`:""}
   <div style="display:flex;flex-direction:column;gap:10px;margin-top:22px"><button class="btn" data-act="goAuth" data-v="signup">Criar conta</button><button class="btn ghost" data-act="goAuth" data-v="login">Entrar</button></div>
-  <p class="sf" style="text-align:center">Do sorteio à resenha. A pelada inteira num app só.</p><p class="sf" style="text-align:center;margin-top:6px"><a href="/termos/" target="_blank" rel="noopener" style="color:inherit">Termos de uso</a> · <a href="/privacidade/" target="_blank" rel="noopener" style="color:inherit">Política de privacidade</a></p></div>`;
+  <p class="sf" style="text-align:center">Do sorteio à resenha. A pelada inteira num app só.</p><p class="sf" style="text-align:center;margin-top:6px"><a href="https://opeladeiro.com.br/termos/" target="_blank" rel="noopener" style="color:inherit">Termos de uso</a> · <a href="https://opeladeiro.com.br/privacidade/" target="_blank" rel="noopener" style="color:inherit">Política de privacidade</a></p></div>`;
 }
 function viewAuth(){
   const su=authMode==="signup",P=pendingCode&&pByCode(pendingCode);
@@ -2032,7 +2033,7 @@ function viewAuth(){
   </div><div class="err" role="alert">${esc(authErr)}</div>${authInfo?`<div class="banner info" style="margin-top:10px"><span class="grow">${esc(authInfo)}</span></div>`:""}</div>
   ${su?"":`<p class="linkline" style="text-align:right;margin:-6px 0 6px"><button data-act="forgot">Esqueci minha senha</button></p>`}
   <button class="btn" data-act="authSubmit" ${authBusy?"disabled":""}>${authBusy?"Aguarde…":su?"Criar conta":"Entrar"}</button>
-  ${su?`<p class="sf" style="text-align:center">Ao criar a conta você aceita os <a href="/termos/" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">Termos de uso</a> e a <a href="/privacidade/" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">Política de privacidade</a>.</p>`:""}
+  ${su?`<p class="sf" style="text-align:center">Ao criar a conta você aceita os <a href="https://opeladeiro.com.br/termos/" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">Termos de uso</a> e a <a href="https://opeladeiro.com.br/privacidade/" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">Política de privacidade</a>.</p>`:""}
   <button class="btn ghost" data-act="google" style="margin-top:10px">Continuar com Google</button>
   <p class="linkline" style="margin-top:8px">${su?"Já tem conta?":"Ainda não tem conta?"} <button data-act="goAuth" data-v="${su?"login":"signup"}">${su?"Entrar":"Criar conta"}</button></p>
   ${CLOUD?"":`<div class="section"><div class="box testbox"><div class="note"><b>Protótipo.</b> As contas ficam só neste aparelho. A conta ${esc(CREATOR)} já existe com a Fut dos Cria: no primeiro acesso, a senha que você digitar vira a senha dela.</div></div></div>`}`;
@@ -2121,7 +2122,7 @@ function viewHome(){const u=meU(),all=myPeladas(u);
   ${campListHTML(camps().filter(c=>campVisible(c,u)).sort((a,b)=>b.createdAt-a.createdAt),"Times fixos, tabela, artilharia e taça no final. Monte o seu.","")}
   ${blockedSec()}<div class="section"><div class="sh"><span>NOTIFICAÇÕES</span></div><div class="group"><button class="cell action" data-act="pushToggle"><span class="grow">Avisos da pelada<br><span class="status">${Push.ok?"Times sorteados e lembretes no celular.":"Neste aparelho, instale o app na tela inicial para receber avisos."}</span></span><span class="pill ${Push.on?"gold":""}">${Push.on?"Ativado":"Ativar"}</span></button></div></div>
   <div class="section"><div class="sh"><span>APARÊNCIA</span></div>${themeSeg()}</div>
-  <div class="section"><div class="group"><button class="cell danger" data-act="logout">Sair da conta</button>${isCreator()?"":`<button class="cell danger" data-act="delAccount" style="font-weight:500;font-size:15px">Excluir minha conta</button>`}</div></div><p class="sf" style="text-align:center;margin-top:10px"><a href="/termos/" target="_blank" rel="noopener" style="color:inherit">Termos de uso</a> · <a href="/privacidade/" target="_blank" rel="noopener" style="color:inherit">Política de privacidade</a></p>`;
+  <div class="section"><div class="group"><button class="cell danger" data-act="logout">Sair da conta</button>${isCreator()?"":`<button class="cell danger" data-act="delAccount" style="font-weight:500;font-size:15px">Excluir minha conta</button>`}</div></div><p class="sf" style="text-align:center;margin-top:10px"><a href="https://opeladeiro.com.br/termos/" target="_blank" rel="noopener" style="color:inherit">Termos de uso</a> · <a href="https://opeladeiro.com.br/privacidade/" target="_blank" rel="noopener" style="color:inherit">Política de privacidade</a></p>`;
 }
 function viewCreate(){const d=createDraft||newDraft();
   const stp=(act,val,lo,hi)=>`<div class="stepper"><output class="tnum">${val}</output><div class="stp"><button data-act="${act}" data-v="-1" ${val<=lo?"disabled":""} aria-label="Menos um">−</button><i></i><button data-act="${act}" data-v="1" ${val>=hi?"disabled":""} aria-label="Mais um">+</button></div></div>`;
@@ -2276,7 +2277,7 @@ function viewPerfil(){const u=meU(),mp=byId(S.me),ph=img(u.photo),own=ownedBy(u)
     <p class="sf">Mostra o app como esse peladeiro vê, para testar permissões e votação.</p></div>`:""}
   ${blockedSec()}<div class="section"><div class="sh"><span>NOTIFICAÇÕES</span></div><div class="group"><button class="cell action" data-act="pushToggle"><span class="grow">Avisos da pelada<br><span class="status">${Push.ok?"Times sorteados e lembretes no celular.":"Neste aparelho, instale o app na tela inicial para receber avisos."}</span></span><span class="pill ${Push.on?"gold":""}">${Push.on?"Ativado":"Ativar"}</span></button></div></div>
   <div class="section"><div class="sh"><span>APARÊNCIA</span></div>${themeSeg()}</div>
-  <div class="section"><div class="group"><button class="cell danger" data-act="logout">Sair da conta</button>${isCreator()?"":`<button class="cell danger" data-act="delAccount" style="font-weight:500;font-size:15px">Excluir minha conta</button>`}</div></div><p class="sf" style="text-align:center;margin-top:10px"><a href="/termos/" target="_blank" rel="noopener" style="color:inherit">Termos de uso</a> · <a href="/privacidade/" target="_blank" rel="noopener" style="color:inherit">Política de privacidade</a></p>`;
+  <div class="section"><div class="group"><button class="cell danger" data-act="logout">Sair da conta</button>${isCreator()?"":`<button class="cell danger" data-act="delAccount" style="font-weight:500;font-size:15px">Excluir minha conta</button>`}</div></div><p class="sf" style="text-align:center;margin-top:10px"><a href="https://opeladeiro.com.br/termos/" target="_blank" rel="noopener" style="color:inherit">Termos de uso</a> · <a href="https://opeladeiro.com.br/privacidade/" target="_blank" rel="noopener" style="color:inherit">Política de privacidade</a></p>`;
 }
 
 function viewJogo(){
@@ -2940,9 +2941,10 @@ function sheetPlayer(){
   ${canRep?`<div style="display:flex;justify-content:center;margin-top:8px"><button class="mini" data-act="repOpen" data-id="${p.id}" aria-label="Denunciar ou bloquear" style="color:var(--down);display:inline-flex;gap:6px;align-items:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>Denunciar ou bloquear</button></div>`:""}
   <div class="section" style="margin-top:14px"><div class="group"><div class="stats3"><div><span class="l">Gols</span><span class="v">${p.goals||0}</span></div><div><span class="l">Assistências</span><span class="v">${p.assists||0}</span></div><div><span class="l">Peladas</span><span class="v">${p.games||0}</span></div></div></div></div>
   ${cp?`<div class="section"><div class="group">
-    <button class="cell action" data-act="startChar"><span class="grow">${p.art?"Personagem 3D criado":"Criar personagem 3D com IA"}</span>${isPro()?"":`<span class="pro">PRO</span>`}${CHEV}</button>
+    ${p.id===S.me?`<button class="cell action" data-act="startChar"><span class="grow">${p.art?"Personagem 3D criado":"Criar personagem 3D com IA"}</span>${isPro()?"":`<span class="pro">PRO</span>`}${CHEV}</button>`:""}
     <label class="cell action" style="cursor:pointer"><span class="grow">${p.photo?"Trocar foto de perfil":"Adicionar foto de perfil"}</span>${CHEV}<input class="hidden-file" type="file" accept="image/*" data-file="photo" data-id="${p.id}"></label>
   </div></div>`:(p.uid?`<p class="sf">A foto e o personagem 3D só o próprio peladeiro troca.</p>`:"")}
+  ${cp&&p.id!==S.me?`<p class="sf">O personagem 3D com IA só é criado pelo próprio peladeiro, com a conta dele e as fotos dele. Quem ainda não tem conta precisa entrar pelo convite.</p>`:""}
   ${isAdmin()&&p.uid!==curP.ownerUid?`<div class="section"><div class="sh"><span>CONTA NO APP</span></div><div class="group">
     ${p.uid?`<div class="cell"><span class="grow">Ligado à conta de ${esc((G.users.find(x=>x.id===p.uid)||{}).name||p.name)}</span><span class="pill">com conta</span></div>
       <button class="cell action" data-act="mergeCard" data-id="${p.id}"><span class="grow">Juntar com outro card<br><span class="sf" style="padding:0">Para quando a pessoa entrou como nova e já tinha um card</span></span>${CHEV}</button>
@@ -3013,20 +3015,27 @@ const aiLine=k=>{const q=AIQ&&AIQ[k];if(!q)return "";const l=Math.min(q.day,q.mo
   return `<p class="sf"><b style="color:${l?"var(--text)":"var(--down)"}">${l?`Restam ${q.month} de ${q.monthMax} gerações este mês ${per}`:q.month?`Limite de hoje atingido. Restam ${q.month} de ${q.monthMax} no mês`:`Acabaram as ${q.monthMax} gerações do mês ${per}. Renova no dia 1`}</b>${l&&q.day<q.month?` (hoje: ${q.day})`:""}. Cada geração conta, mesmo que você não goste do resultado.</p>`;};
 const uKey=k=>{const U=S.uniform,sfx=U===S.unis[0]?"":"_"+U.id;return (["SP0001","OP0001"].includes(curP.code)?"u_"+k:"u_"+curP.code+"_"+k)+sfx;};
 const aiMsg=e=>e==="not_configured"?"A geração por IA ainda não está ligada. Em breve.":e==="daily_limit"?"Limite de gerações de hoje atingido. Tente amanhã.":e==="monthly_limit"?"Limite de gerações do mês atingido. Renova no dia 1.":e==="pro_only"?"Recurso do Plano Pro.":e==="offline"?"Sem conexão.":"Não deu certo desta vez. Tente de novo em instantes.";
-function charPrompt(p,w){
+const POSE_FRAME={bola:"Enquadramento: da cabeça até um pouco abaixo dos joelhos, centralizado, com a bola de futebol visível sob o pé apoiado, olhando para a câmera, com espaço livre acima da cabeça."};
+const POSE_REF=id=>"assets/poses/"+id+".jpg";
+function charPrompt(p,w,o){o=o||{};
   const U=S.uniform,[ut,sl]=UTYPE[U.type]||UTYPE.colete,pose=POSES.find(x=>x[0]===w.pose)||POSES[0];const body=(BODY.find(b=>b[0]===w.body)||BODY[1])[1].toLowerCase();
-  return `Crie um personagem 3D realista desta pessoa usando as fotos de rosto anexadas. Ele precisa ser reconhecível como a mesma pessoa: preserve fielmente formato do rosto e da cabeça, olhos, sobrancelhas, nariz, boca, orelhas, cabelo, barba e tom de pele.
+  const nf=o.faces==null?3:o.faces;let n=0;const L=[];
+  if(o.ref)L.push(`Imagem ${++n}: REFERÊNCIA de pose e estilo. Copie só a pose, o enquadramento, a iluminação, a fumaça e o tratamento de cor. NÃO copie o rosto, o corpo, o cabelo nem a roupa dessa pessoa.`);
+  if(nf)L.push(`${nf>1?`Imagens ${n+1} a ${n+nf}`:`Imagem ${n+1}`}: fotos do ROSTO da pessoa que será retratada (a identidade).`);n+=nf;
+  if(o.uni)L.push(`Imagem ${++n}: o UNIFORME da pelada. Se mostrar duas peças, use a da frente (a da esquerda).`);
+  return `Gere um retrato cinematográfico de estúdio, fotorrealista, da pessoa das fotos de rosto, para o card de um jogador de pelada.
+${L.join("\n")}
 
-Estilo: render 3D cinematográfico, o mais realista possível (pele com textura natural, cabelo com fios definidos, tecido com dobras reais), iluminação de estúdio suave com luz de recorte.
+Identidade: a pessoa precisa ser reconhecível. Preserve fielmente formato do rosto e da cabeça, olhos, sobrancelhas, nariz, boca, orelhas, cabelo, barba e tom de pele. Pele com textura natural, sem alisar nem rejuvenescer.
 
 Corpo: ${statureOf(w.h)}, porte ${body}, proporções naturais.
 
-Uniforme: vestindo exatamente o ${ut} da imagem de referência anexada (${sl}). Reproduza com fidelidade o formato, as mangas, a gola, as cores, o escudo e as estampas na mesma posição, tamanho e cor do original. Não adicione logos, marcas, patrocínios, números ou textos que não existam no original.${U.desc?`\nDetalhes do uniforme: ${U.desc.trim()}`:""}
-Complemento: short preto, meião e chuteira.
+Roupa: ${o.uni?`vestindo o ${ut} da imagem do uniforme (${sl}), com a mesma forma, gola, mangas, cores e estampas. Reproduza o escudo e a marca do fornecedor no peito, se existirem. NÃO escreva nome nem número de jogador e NÃO reproduza logos de patrocinadores. Tecido de poliéster esportivo com textura e dobras reais.${U.desc?`\nDetalhes do uniforme: ${U.desc.trim()}`:""}`:`um ${ut} de futebol liso, branco com detalhes pretos (${sl}), sem escudo, sem logos e sem textos.`}
 
 Pose: ${pose[3]}. Expressão: ${pose[4]}.
-Enquadramento: da cintura para cima, centralizado, olhando para a câmera, com espaço livre acima da cabeça.
-Fundo: TRANSPARENTE. Entregue só o personagem recortado, em PNG sem fundo (sem cenário, sem cor de fundo, sem sombra no chão, sem textos).
+${POSE_FRAME[pose[0]]||"Enquadramento: da cintura para cima (plano americano), centralizado, olhando para a câmera, com espaço livre acima da cabeça."}
+
+Fundo e luz (NÃO transparente): ambiente de estúdio escuro, quase preto com um leve tom de verde escuro (de #03130D a #0B2A1C), fumaça fina e suave atrás e na frente do personagem, em camadas levemente desfocadas. Luz principal suave e dramática no rosto e luz de recorte verde-limão (#B8F26B) contornando ombros, braços e cabelo. Alto contraste, aspecto de cinema. Sem textos, sem logos, sem marca d'água.
 Formato vertical 3:4, alta resolução.`;
 }
 function u3dPrompt(){
@@ -3170,7 +3179,7 @@ function sheetUpsell(){
     <p class="sf">R$ ${esc(G.cfg.price)} por mês, para todas as suas peladas. Dividido pela galera, sai por menos de R$ 2 cada.</p>
     <p class="sf">Inclui, por mês: personagem 3D (até 2 por pessoa) e uniforme 3D (até 8 por pelada). Cada geração conta, mesmo que você não goste do resultado.</p></div>
   <div class="section" style="display:flex;flex-direction:column;gap:10px">${Billing.avail?`<button class="btn gold" data-act="buyPro">Assinar por R$ ${esc(G.cfg.price)}/mês</button><button class="btn ghost" data-act="restoreBuy">Restaurar compras</button>`:isCreator()?`<button class="btn gold" data-act="plan" data-v="pro" data-close="1" data-scope="${sheet.scope||""}" data-then="${sheet.then||""}">Ativar Pro (só você vê)</button>`:`<button class="btn gold" disabled>${Billing.native?"Assinatura em breve":"A assinatura é feita no app instalado"}</button>`}<button class="btn ghost" data-act="closeSheet">Agora não</button></div>
-  ${Billing.avail?`<p class="sf">A assinatura é cobrada na sua conta da ${Billing.plat==="ios"?"App Store":"Google Play"} e renova sozinha todo mês até você cancelar. Cancele quando quiser, pelo menos 24 horas antes da renovação, nos ajustes da loja; o Pro segue até o fim do período já pago. Sem multa. <a href="/termos/" target="_blank" rel="noopener" style="color:inherit">Termos de uso</a> · <a href="/privacidade/" target="_blank" rel="noopener" style="color:inherit">Privacidade</a></p>`:""}`;
+  ${Billing.avail?`<p class="sf">A assinatura é cobrada na sua conta da ${Billing.plat==="ios"?"App Store":"Google Play"} e renova sozinha todo mês até você cancelar. Cancele quando quiser, pelo menos 24 horas antes da renovação, nos ajustes da loja; o Pro segue até o fim do período já pago. Sem multa. <a href="https://opeladeiro.com.br/termos/" target="_blank" rel="noopener" style="color:inherit">Termos de uso</a> · <a href="https://opeladeiro.com.br/privacidade/" target="_blank" rel="noopener" style="color:inherit">Privacidade</a></p>`:""}`;
 }
 
 /* ---------- actions ---------- */
@@ -3223,7 +3232,7 @@ document.addEventListener("click",e=>{
     case "goAuth":authMode=v;authErr="";screen="auth";render();window.scrollTo(0,0);break;
     case "goWelcome":screen="welcome";authErr="";render();break;
     case "forgot":if(CLOUD){const em=(($("aEmail")||{}).value||"").trim().toLowerCase();authVals.email=em;if(!/^\S+@\S+\.\S+$/.test(em)){authErr="Digite seu e-mail acima e toque de novo em Esqueci minha senha.";authInfo="";render();break;}
-      sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin+"/"}).then(({error})=>{authErr=error?authMsg(error):"";authInfo=error?"":"Enviamos um link para trocar a senha em "+em+". Abra no celular.";render();},e=>{authErr=authMsg(e);render();});break;}
+      sb.auth.resetPasswordForEmail(em,{redirectTo:WEB+"/"}).then(({error})=>{authErr=error?authMsg(error):"";authInfo=error?"":"Enviamos um link para trocar a senha em "+em+". Abra no celular.";render();},e=>{authErr=authMsg(e);render();});break;}
       hud("No app final, enviamos um link para trocar a senha no seu e-mail");break;
     case "setNewPass":{const pw=($("npPass")||{}).value||"";if(pw.length<6){authErr="A senha precisa ter pelo menos 6 caracteres.";render();break;}if(authBusy)break;authBusy=true;render();
       sb.auth.updateUser({password:pw}).then(async({error})=>{authBusy=false;if(error){authErr=authMsg(error);render();return;}authErr="";try{history.replaceState(null,"","/");}catch(e){}const {data}=await sb.auth.getSession();if(data.session){screen="loading";render();try{await cloudSignedIn(data.session);}catch(e){}hud("Senha trocada");goHome("peladas");}else{screen="auth";authMode="login";render();}});break;}
@@ -3495,7 +3504,7 @@ document.addEventListener("click",e=>{
     case "caPasteDo":{const c=CP(),lines=(($("caText")||{}).value||"").split(/\n/).map(l=>l.trim()).filter(Boolean);let n=0;
       lines.forEach(l=>{const m=l.match(/^(.*?)(?:\s+(\d{1,2})\s+(\d{1,2}))?$/),nm=m[1].replace(/^[\d\-.)\s•*]+/,"").trim();if(nm){n++;c.athletes.push({id:"a_"+uid(),name:nm,uid:null,a:m[2]?+m[2]:60,d:m[3]?+m[3]:60,pos:/gol/i.test(nm)?"GOL":"MEI",photo:null});}});
       cPaste=false;c.teams=[];save();render();hud(n+" atletas adicionados");break;}
-    case "caInvite":{const c=CP();copyText(location.origin+"/campeonato/"+c.id.slice(2));hud("Link copiado. Quem entrar aparece na lista de atletas.");break;}
+    case "caInvite":{const c=CP();copyText(WEB+"/campeonato/"+c.id.slice(2));hud("Link copiado. Quem entrar aparece na lista de atletas.");break;}
     case "cMonta":{const c=CP();c.monta=v;c.teams=[];save();render();break;}
     case "cBuild":{const c=CP();if(c.athletes.length<teamsNeed(c))break;if(c.monta==="manual")emptyTeams(c);else buildTeams(c);save();render();break;}
     case "cAssign":{const c=CP(),t=cTeam(c,v);if(t.ids.length>=perTeam(c)){hud("Esse time já está completo");break;}t.ids.push(id);if(!t.cap)t.cap=id;save();render();break;}
@@ -3621,7 +3630,7 @@ document.addEventListener("click",e=>{
       commitPaste(text);break;}
     case "confirmPaste":commitPaste(sheet.text);break;
     case "editPaste":openSheet({type:"paste",text:sheet.text});break;
-    case "startChar":{const p=byId(sheet.id);if(!canPhoto(p))break;
+    case "startChar":{const p=byId(sheet.id);if(!canPhoto(p)||p.id!==S.me)break;
       if(!isPro()){openSheet({type:"upsell",what:"Personagem 3D com IA"});break;}
       openSheet({type:"char",w:{id:p.id,step:p.art?5:1,birth:p.birth||"",consent:false,selfies:[null,null,null],h:p.h,w:p.w,body:null,pose:p.artPose,generated:!!p.art}});break;}
     case "charNext":sheet.w.step++;if(sheet.w.step===5)aiQuota();renderSheet();$("sheet").scrollTop=0;break;
@@ -3632,9 +3641,10 @@ document.addEventListener("click",e=>{
       aiGen("u3d",u3dPrompt(),[img(S.uniform.front),img(S.uniform.back)]).then(async r=>{if(sheet!==sh)return;sh.busy=false;
         if(r.image){try{const d=await shrinkData(r.image,1000,.88);S.uniform.model=uKey("model");setImg(S.uniform.model,d);save();render();hud("Uniforme 3D pronto");}catch(e){sh.err="failed";}}else sh.err=r.error;renderSheet();});break;}
     case "charGen":{const w=sheet.w,p=byId(w.id);if(w.busy)break;p.birth=w.birth;p.h=w.h;p.w=w.w;p.artPose=w.pose;w.busy=true;w.err="";save();renderSheet();
-      const uni=img(S.uniform.model)||img(S.uniform.front),prm=charPrompt(p,w).replace(/Fundo: TRANSPARENTE[\s\S]*?(?=\nFormato)/,"Fundo: verde chroma sólido (#00FF00), liso e uniforme, sem sombra no chão e sem nenhum verde no personagem ou no uniforme.");
-      aiGen("char",prm,[...w.selfies.filter(Boolean),uni]).then(async r=>{if(!sheet||sheet.w!==w)return;w.busy=false;
-        if(r.image){try{const d=await chromaKey(r.image);p.art=p.art||"art_"+p.id;setImg(p.art,d);w.selfies=[];w.done=true;save();render();}catch(e){w.err="failed";}}else w.err=r.error;renderSheet();});break;}
+      (async()=>{let ref=null;try{ref=await shrinkData(POSE_REF(w.pose),768,.85);}catch(e){}
+        const uni=img(S.uniform.model)||img(S.uniform.front),faces=w.selfies.filter(Boolean),prm=charPrompt(p,w,{ref:!!ref,faces:faces.length,uni:!!uni});
+        const r=await aiGen("char",prm,[ref,...faces,uni]);if(!sheet||sheet.w!==w)return;w.busy=false;
+        if(r.image){try{const d=await shrinkData(r.image,1100,.88);p.art=p.art||"art_"+p.id;setImg(p.art,d);w.selfies=[];w.done=true;save();render();}catch(e){w.err="failed";}}else w.err=r.error;renderSheet();})();break;}
     case "copyPrompt":{const src=$(el.dataset.src);copyText(src.textContent,el.dataset.src);break;}
     case "startSession":{const ids=(S.lastDraw&&S.lastDraw.date===today())?S.lastDraw.teams.flat().concat((S.lastDraw.gks||[]).filter(Boolean)):present().map(p=>p.id);S.session={id:uid(),date:today(),ids:ids.filter(byId),votes:{}};save();render();break;}
     case "cancelSession":S.session=null;save();render();break;

@@ -2,7 +2,15 @@
 
 O app nativo é o mesmo site (`index.html`) dentro de um aplicativo. O ID é `app.opeladeiro`.
 
-## Primeira vez (precisa de computador com Node 20+)
+## Build do Android pelo GitHub (recomendado, não precisa de Android Studio)
+O workflow `.github/workflows/android.yml` gera o `.aab` na aba Actions > "Android (.aab)" > Run workflow (também roda quando `app/`, `package.json` ou `capacitor.config.json` mudam).
+- Versão: `versionCode` = número da execução + 100, `versionName` 1.0.N, automáticos.
+- Segredos do repositório (Settings > Secrets and variables > Actions): `ANDROID_KEYSTORE_B64` (keystore em base64), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Com os 4, o `.aab` sai assinado (`opeladeiro.aab`); sem eles sai `opeladeiro-unsigned.aab`, que a Play não aceita.
+- Push nativo (opcional): segredo `GOOGLE_SERVICES_JSON_B64` com o `google-services.json` do Firebase em base64.
+- O `.aab` fica em Actions > execução > Artifacts por 30 dias. Envie na Play Console (teste fechado primeiro).
+- Gerar a keystore (uma vez, no seu computador): `keytool -genkeypair -v -keystore opeladeiro-upload.keystore -alias opeladeiro -keyalg RSA -keysize 2048 -validity 10000`. Guarde o arquivo e as senhas fora do repositório. Para o segredo: `base64 -i opeladeiro-upload.keystore | pbcopy` (Mac).
+
+## Primeira vez, build manual (precisa de computador com Node 20+)
 1. `npm install`
 2. `npx cap add android` e, num Mac, `npx cap add ios`
 3. `npm run cap:sync`

@@ -6,6 +6,7 @@ name: Android (.aab)
 # Assinatura: se os 4 segredos abaixo existirem no repositório, o .aab sai assinado;
 # senão sai sem assinatura (serve para conferir o build, mas a Play não aceita).
 #   ANDROID_KEYSTORE_B64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+# Push nativo (opcional): GOOGLE_SERVICES_JSON_B64 = base64 do google-services.json do Firebase.
 
 on:
   workflow_dispatch:
@@ -72,6 +73,17 @@ jobs:
               shutil.copy(f"{d}/ic_launcher.png", f"{d}/ic_launcher_round.png")
               shutil.copy(f"{d}/ic_launcher.png", f"{d}/ic_launcher_foreground.png")
           PY
+
+      - name: Firebase (push nativo)
+        env:
+          GSJ: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
+        run: |
+          if [ -n "$GSJ" ]; then
+            echo "$GSJ" | base64 -d > android/app/google-services.json
+            echo "google-services.json instalado"
+          else
+            echo "::warning::Sem GOOGLE_SERVICES_JSON_B64: o push nativo fica desligado neste build."
+          fi
 
       - name: Build do .aab
         working-directory: android

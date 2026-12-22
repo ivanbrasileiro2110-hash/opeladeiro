@@ -55,7 +55,7 @@ Deno.serve(async (req) => {
   await admin.from("notifications").insert(want.map((id) => ({ user_id: id, pelada_code: code, type, title, body })));
   if (!priv && !Deno.env.get("FCM_SERVICE_ACCOUNT")) return j({ sent: 0, inbox: want.length });
   const { data: subs } = await admin.from("push_subscriptions").select("endpoint,p256dh,auth,kind").in("user_id", want);
-  if (priv) webpush.setVapidDetails("mailto:contato@obrasileiro.work", PUB, priv);
+  if (priv) webpush.setVapidDetails("mailto:contato@opeladeiro.com.br", PUB, priv);
   const payload = JSON.stringify({ title, body, url: "/" });
   let sent = 0; const dead: string[] = [];
   const saRaw = Deno.env.get("FCM_SERVICE_ACCOUNT");

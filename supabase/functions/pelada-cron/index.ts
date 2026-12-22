@@ -8,7 +8,7 @@ const j = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, 
 Deno.serve(async () => {
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const priv = Deno.env.get("VAPID_PRIVATE_KEY");
-  if (priv) webpush.setVapidDetails("mailto:contato@obrasileiro.work", PUB, priv);
+  if (priv) webpush.setVapidDetails("mailto:contato@opeladeiro.com.br", PUB, priv);
   const now = Date.now();
   const { data: rows, error } = await admin.from("peladas").select("id,code,owner,doc,version,proximo_evento").or(`proximo_evento.is.null,proximo_evento.lte.${new Date(now).toISOString()}`);
   if (error) return j({ error: error.message }, 500);

@@ -6,3 +6,6 @@ ios/App/Pods/
 *.jks
 google-services.json
 GoogleService-Info.plist
+
+# fotos de teste (rostos e referencias de terceiros): nunca publicar
+teste-ia/

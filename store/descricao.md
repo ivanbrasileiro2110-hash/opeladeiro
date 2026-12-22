@@ -30,11 +30,11 @@ Grátis para começar. Convide a galera por link e pronto.
 
 PLANO PRO (assinatura opcional)
 O Pro libera peladeiros ilimitados, votação do craque com nível que evolui, lista automática com espera, caixinha com comprovantes e multas, campeonato todo mês e personagem e uniforme 3D por IA (até 2 personagens por pessoa e 4 uniformes por pelada, por mês).
-• R$ 19,90 por mês ou R$ 179,00 por ano, assinatura com renovação automática. Só o organizador da pelada assina; os jogadores não pagam.
+• 14 dias grátis para testar o Pro. Depois, R$ 19,90 por mês ou R$ 179,00 por ano, assinatura com renovação automática. Cada pelada tem a sua assinatura. Só o organizador da pelada assina; os jogadores não pagam.
 • O pagamento é cobrado na sua conta da App Store ou do Google Play na confirmação da compra e renova sozinho no fim de cada período (mês ou ano), a menos que você cancele pelo menos 24 horas antes do fim do período.
 • Cancele quando quiser nos ajustes de assinaturas da sua conta da loja. O Pro continua até o fim do período já pago. Sem multa.
 • Também há o campeonato avulso (R$ 9,90, compra única, sem renovação).
-Termos de uso: https://opeladeiro.vercel.app/termos/ · Privacidade: https://opeladeiro.vercel.app/privacidade/
+Termos de uso: https://opeladeiro.com.br/termos/ · Privacidade: https://opeladeiro.com.br/privacidade/
 
 ## Palavras-chave (App Store, até 100)
 pelada,futebol,sorteio,times,racha,lista,placar,caixinha,amigos,campeonato
@@ -43,6 +43,6 @@ pelada,futebol,sorteio,times,racha,lista,placar,caixinha,amigos,campeonato
 Esportes (Play e App Store). Classificação indicativa: Livre.
 
 ## Links
-- Política de privacidade: https://opeladeiro.vercel.app/privacidade/ (trocar para opeladeiro.com.br quando existir)
-- Site de suporte/marketing: https://opeladeiro.vercel.app/sobre/
-- E-mail de suporte: contato@obrasileiro.work (criar no Cloudflare Email Routing)
+- Política de privacidade: https://opeladeiro.com.br/privacidade/
+- Site de suporte/marketing: https://opeladeiro.com.br/sobre/
+- E-mail de suporte: contato@opeladeiro.com.br (a caixa precisa existir antes do envio às lojas)
