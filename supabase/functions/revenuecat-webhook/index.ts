@@ -21,6 +21,23 @@ Deno.serve(async (req) => {
   const ids: string[] = [e.app_user_id, e.original_app_user_id, ...(e.aliases || [])].filter((x: string) => typeof x === "string" && UUID.test(x));
   const uid = ids[0];
   if (!uid) return j({ ok: true, ignored: "no_user" });
+  // campeonato avulso (compra única): vira 1 crédito na conta
+  const pid = String(e.product_id || e.new_product_id || "");
+  if (/opeladeiro_campeonato_avulso/i.test(pid)) {
+    const tx = String(e.transaction_id || e.original_transaction_id || e.id || "");
+    if (!tx) return j({ ok: true, ignored: "no_tx" });
+    if (e.type === "NON_RENEWING_PURCHASE" || e.type === "INITIAL_PURCHASE") {
+      const { error } = await admin.from("camp_credits").upsert({ user_id: uid, tx_id: tx, product_id: pid }, { onConflict: "tx_id", ignoreDuplicates: true });
+      if (error) return j({ error: error.message }, 500);
+      return j({ ok: true, uid, camp_credit: "added" });
+    }
+    if (e.type === "CANCELLATION" && e.cancel_reason === "CUSTOMER_SUPPORT") {
+      const { error } = await admin.from("camp_credits").update({ refunded: true }).eq("tx_id", tx);
+      if (error) return j({ error: error.message }, 500);
+      return j({ ok: true, uid, camp_credit: "refunded" });
+    }
+    return j({ ok: true, ignored: e.type });
+  }
   const m = SLOT.exec(String(e.product_id || e.new_product_id || ""));
   const slot = m ? parseInt(m[1], 10) : 0;
   if (slot < 1 || slot > 10) return j({ ok: true, ignored: "no_slot" });

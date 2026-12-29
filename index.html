@@ -859,7 +859,7 @@ async function flushImgs(){for(const k of Object.keys(Cloud.imgQ)){const d=Cloud
   }else{try{await sb.storage.from(IMGB).remove([k]);}catch(_){}
     const {error}=await sb.from("images").delete().eq("key",k);if(error&&!/row-level security|violates/.test(error.message||""))throw error;}
   delete Cloud.imgQ[k];}}
-const blobToData=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(b);});
+const blobToData=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(new Error("filereader"));r.readAsDataURL(b);});
 async function purgeMyImages(){try{const {data}=await sb.from("images").select("key").eq("owner",Cloud.uid).limit(1000);const ks=(data||[]).map(x=>x.key);for(let i=0;i<ks.length;i+=50)await sb.storage.from(IMGB).remove(ks.slice(i,i+50));}catch(_){}}
 function cloudImg(key,data){if(!CLOUD)return;Cloud.imgQ[key]=data||null;schedule(200);}
 function cloudImgFetch(key){if(!CLOUD||!Cloud.uid||Cloud.imgReq[key])return;Cloud.imgReq[key]=1;
@@ -981,8 +981,8 @@ async function cloudDeleteAccount(){await purgeMyImages();const {error}=await sb
 (function(){let n=0;const seen=new Set();
 function rep(msg,stack,ctx){try{if(!sb||n>=5)return;msg=String(msg||"").slice(0,300);if(!msg||seen.has(msg))return;seen.add(msg);n++;
 sb.rpc("log_error",{p_msg:msg,p_stack:String(stack||"").slice(0,3000),p_ctx:Object.assign({url:location.pathname,ua:navigator.userAgent.slice(0,160),v:"v25"},ctx||{})}).then(()=>{},()=>{});}catch(e){}}
-window.addEventListener("error",e=>rep(e.message,e.error&&e.error.stack,{src:(e.filename||"").split("/").pop()+":"+e.lineno}));
-window.addEventListener("unhandledrejection",e=>{const r=e.reason;rep(r&&r.message||r,r&&r.stack,{kind:"promise"});});})();
+window.addEventListener("error",e=>{if(e.message==="Script error."&&!e.filename)return;rep(e.message,e.error&&e.error.stack,{src:(e.filename||"").split("/").pop()+":"+e.lineno});});
+window.addEventListener("unhandledrejection",e=>{const r=e.reason;const ev=r&&typeof r==="object"&&!r.message&&r.type;rep(r&&r.message||(ev?"evento:"+r.type+(r.target&&r.target.src?" "+String(r.target.src).slice(0,60):""):r),r&&r.stack,{kind:"promise"});});})();
 const LSG="opeladeiro-v3",CREATOR="ivanbrasileiro2110@gmail.com";
 function emptyG(){return {v:4,seq:0,users:[],peladas:[],camps:[],sess:null,cfg:{price:"19,90",freePlayers:20,freePeladas:1,proEmails:[],vipSeeded:{}},ui:{theme:"auto"}};}
 function cfgDefaults(){if(!G.cfg)G.cfg={};if(!G.cfg.proEmails)G.cfg.proEmails=[];if(!G.cfg.vipSeeded)G.cfg.vipSeeded={};if(G.cfg.price==null||G.cfg.price==="24,90")G.cfg.price="19,90";if(G.cfg.freePlayers==null)G.cfg.freePlayers=20;if(G.cfg.freePeladas==null)G.cfg.freePeladas=1;
@@ -1213,7 +1213,7 @@ function joinPelada(){const u=meU(),P=pByCode(joinFound);if(!u||!P)return;const 
   if((!u.pos||u.pos==="AUTO")&&joinDraft.pos!=="AUTO")u.pos=joinDraft.pos;
   pendingCode="";if(location.hash)try{history.replaceState(null,"",location.pathname+location.search);}catch(e){}joinPrev=null;
   enterPelada(P.code);hud("Você entrou em "+st.pelada.name);}
-function setUserPhoto(u,data){const key="up_"+u.id;setImg(key,data);u.photo=key;G.peladas.forEach(P=>P.state.players.forEach(p=>{if(p.uid===u.id)p.photo=key;}));save();}
+function setUserPhoto(u,data){const old=u.photo,key="up_"+u.id+"_"+Date.now().toString(36);setImg(key,data);u.photo=key;if(old&&String(old).startsWith("up_")&&old!==key)setImg(old,null);G.peladas.forEach(P=>P.state.players.forEach(p=>{if(p.uid===u.id)p.photo=key;}));save();}
 function inviteURL(){return WEB+"/convite/"+curP.code;}
 function qrSVG(t){try{const q=qrcode(0,"M");q.addData(t);q.make();return q.createSvgTag(5,0);}catch(e){return `<div class="bigcode" style="color:#0A2416;font-size:30px">${esc(curP.code)}</div>`;}}
 const agendaOf=st=>{const w=st.pelada.weekday,t=st.pelada.time;if(w==null&&!t)return "";
@@ -1481,7 +1481,7 @@ function campCheck(u,pel){const P=pel&&pByCode(pel),pro=P?P.state.pelada.plan===
   return last?{ok:false,pro,last,next:last.createdAt+win}:{ok:true,pro};}
 function campVisible(c,u){if(c.ownerUid===u.id||c.pelOwner===u.id)return true;if(c.athletes.some(a=>a.uid===u.id))return true;if(c.pel){const P=pByCode(c.pel);if(P&&P.state.players.some(p=>p.uid===u.id))return true;}return false;}
 function newCamp(d,tier){const u=meU(),P=d.pel&&pByCode(d.pel);
-  const c={id:"c_"+uid(),name:d.name,ownerUid:u.id,pel:P?P.code:null,pelOwner:P?P.ownerUid:null,createdAt:Date.now(),tier,format:d.format,nTeams:d.nTeams,status:"setup",monta:"equilibrado",
+  const c={id:d.cid||"c_"+uid(),name:d.name,ownerUid:u.id,pel:P?P.code:null,pelOwner:P?P.ownerUid:null,createdAt:Date.now(),tier,format:d.format,nTeams:d.nTeams,status:"setup",monta:"equilibrado",
     rules:{v:3,e:1,des:["pts","v","sg","gp","cd"],idaVolta:!!d.idaVolta,terceiro:true,grupos:d.grupos||2,passam:d.passam||2,tempo:10,wo:3,amarelos:3,avulsosJogo:1,texto:"",niveis:true},
     athletes:[],teams:[],draft:null,ties:[],matches:[],awards:null,fin:{taxa:"",modo:"atleta",premio:"",premioInd:"",pays:{},informed:{},refused:{}},trophy:{body:"#E8B931",accent:"#B8F26B"},endedAt:null};
   if(P)c.athletes=[];
@@ -2996,9 +2996,9 @@ function statureOf(h){return !h?"estatura média":h<168?"estatura baixa":h<=182?
 const UTYPE={colete:["colete","sem manga"],regata:["regata","sem manga"],curta:["camisa","manga curta"],longa:["camisa","manga longa"]};
 /* geração por IA no servidor (Gemini): só Pro; fotos não ficam guardadas */
 const AI_NAME="Google (Gemini)";
-function loadImg(src){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src;});}
-async function shrinkData(src,max=768,q=.82){const i=await loadImg(src),k=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext("2d").drawImage(i,0,0,c.width,c.height);return c.toDataURL("image/jpeg",q);}
-async function chromaKey(src,maxH=1000){const i=await loadImg(src),k=Math.min(1,maxH/i.height),c=document.createElement("canvas");c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);const x=c.getContext("2d");x.drawImage(i,0,0,c.width,c.height);
+function loadImgStrict(src){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error("img:"+String(src).slice(0,40)));i.src=src;});}
+async function shrinkData(src,max=768,q=.82){const i=await loadImgStrict(src),k=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext("2d").drawImage(i,0,0,c.width,c.height);return c.toDataURL("image/jpeg",q);}
+async function chromaKey(src,maxH=1000){const i=await loadImgStrict(src),k=Math.min(1,maxH/i.height),c=document.createElement("canvas");c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);const x=c.getContext("2d");x.drawImage(i,0,0,c.width,c.height);
   const im=x.getImageData(0,0,c.width,c.height),d=im.data;for(let n=0;n<d.length;n+=4){const r=d[n],g=d[n+1],b=d[n+2],m=Math.max(r,b),df=g-m;
     if(df>70){d[n+3]=0;}else if(df>22){d[n+3]=Math.round(255*(1-(df-22)/48));d[n+1]=Math.min(g,m+8);}else if(df>6){d[n+1]=Math.min(g,m+6);}}
   x.putImageData(im,0,0);return c.toDataURL("image/png");}
@@ -3493,7 +3493,7 @@ document.addEventListener("click",e=>{
     case "cnCreate":case "cnBuy":{const u=meU(),d=cNew;d.name=((($("cnName")||{}).value)||d.name||"").trim();if(!d.name){authErr="Dê um nome para o campeonato.";closeSheet();render();break;}
       const ck=campCheck(u,d.pel);if(a==="cnCreate"&&!ck.ok)break;if(a==="cnBuy"&&!el.dataset.ok){openSheet({type:"cbuy"});break;}
       const make=()=>{const c=newCamp(d,a==="cnBuy"?"pago":ck.pro?"pro":"free");closeSheet();authErr="";cid=c.id;cseg="tabela";screen="camp";render();window.scrollTo(0,0);hud("Campeonato criado");};
-      if(a==="cnBuy"&&!isCreator()){if(!Billing.avail){hud("A compra é feita no app instalado");break;}Billing.buyCamp().then(ok=>{if(ok)make();});break;}
+      if(a==="cnBuy"&&!isCreator()){if(!Billing.avail){hud("A compra é feita no app instalado");break;}d.cid="c_"+uid();Billing.buyCamp(d.cid).then(ok=>{if(ok)make();});break;}
       make();break;}
     case "caAll":{const c=CP(),P=pByCode(c.pel);if(!campOrg(c)||!P)break;c.athletes=v==="1"?P.state.players.map(athFromP):[];c.teams=[];save();render();break;}
     case "caPick":{const c=CP(),P=pByCode(c.pel);if(!campOrg(c)||!P)break;const i=c.athletes.findIndex(x=>x.src===id);if(i>=0)c.athletes.splice(i,1);else c.athletes.push(athFromP(P.state.players.find(x=>x.id===id)));c.teams=[];save();render();break;}
@@ -3725,7 +3725,7 @@ document.addEventListener("input",e=>{
 document.addEventListener("change",async e=>{
   const f=e.target.dataset&&e.target.dataset.file;if(!f)return;const file=e.target.files&&e.target.files[0];if(!file)return;
   try{
-    if(f==="uphoto"){const u=meU();const d=await compress(file,480,1);setUserPhoto(u,d);render();hud("Foto salva no seu perfil");}
+    if(f==="uphoto"){try{const u=meU();const d=await compress(file,480,1);setUserPhoto(u,d);render();hud("Foto salva no seu perfil");}catch(err){hud("Não consegui ler essa imagem. Tente outra foto (JPG ou PNG).");}}
     else if(f==="photo"){const p=byId(e.target.dataset.id);if(!canPhoto(p))return;const d=await compress(file,480,1);const pu=p.uid&&G.users.find(x=>x.id===p.uid);
       if(pu)setUserPhoto(pu,d);else{p.photo=p.photo||"ph_"+p.id;setImg(p.photo,d);save();}render();renderSheet();hud("Foto salva");}
     else if(f==="art"){const p=byId(e.target.dataset.id);const d=await compress(file,720,.75,.9,"image/png");p.art=p.art||"art_"+p.id;setImg(p.art,d);
@@ -3776,10 +3776,18 @@ const Billing=(function(){
       try{await pull();render();}catch(e){}
       hud("Pro ativado nesta pelada");return true;
     }catch(e){if(!cancelled(e))hud("Não deu para concluir a compra");return false;}finally{o.busy=false;}};
-  o.buyCamp=async function(){if(!o.avail||o.busy)return false;o.busy=true;
-    try{await o.init(Cloud.uid);const r=await P().getProducts({productIdentifiers:[CAMP_ID],type:"INAPP"});const pr=r&&r.products&&r.products[0];
+  /* Campeonato avulso: a compra vira um crédito na CONTA (tabela camp_credits, preenchida pelo webhook); o app gasta o crédito ao criar. */
+  const freeCredits=async()=>{try{const {data}=await sb.rpc("camp_credits_free");return +data||0;}catch(e){return 0;}};
+  const useCredit=async id=>{try{const {data,error}=await sb.rpc("use_camp_credit",{p_camp:id});return !error&&data===true;}catch(e){return false;}};
+  o.buyCamp=async function(campId){if(!o.avail||o.busy)return false;o.busy=true;
+    try{await o.init(Cloud.uid);
+      if(await freeCredits()>0)return await useCredit(campId);
+      const r=await P().getProducts({productIdentifiers:[CAMP_ID],type:"INAPP"});const pr=r&&r.products&&r.products[0];
       if(!pr){hud("Compra indisponível agora");return false;}
-      await P().purchaseStoreProduct({product:pr});return true;
+      await P().purchaseStoreProduct({product:pr});
+      hud("Compra confirmada. Liberando o campeonato...");
+      for(let t=0;t<20;t++){if(await freeCredits()>0)return await useCredit(campId);await wait(1500);}
+      hud("Compra recebida. O crédito aparece em instantes: toque em Criar de novo.");return false;
     }catch(e){if(!cancelled(e))hud("Não deu para concluir a compra");return false;}finally{o.busy=false;}};
   o.restore=async function(){if(!o.avail||o.busy)return;o.busy=true;try{await o.init(Cloud.uid);await P().restorePurchases();hud("Compras restauradas. O Pro ativa em instantes.");try{await wait(2500);const idle=(await mySubs()).find(x=>x.active&&!x.pelada_id);if(idle&&curP&&isOwner()){await sb.rpc("attach_pelada_sub",{p_slot:idle.slot,p_pelada:curP.id});await pull();render();}}catch(e2){}}catch(e){hud("Não encontrei compras para restaurar");}finally{o.busy=false;}};
   return o;
